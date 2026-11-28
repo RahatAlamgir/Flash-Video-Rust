@@ -1,0 +1,13 @@
+[package]
+name = "fv-app"
+version.workspace = true
+edition.workspace = true
+description = "Flash Video - the egui program"
+
+[[bin]]
+name = "flash-video"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.37.0", default-features = false, features = ["wgpu", "default_fonts", "wayland", "x11"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }

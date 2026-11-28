@@ -1,0 +1,6 @@
+[package]
+name = "fv-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
