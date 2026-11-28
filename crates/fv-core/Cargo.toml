@@ -2,5 +2,10 @@
 name = "fv-core"
 version.workspace = true
 edition.workspace = true
+description = "Flash Video project data and editing rules (no UI)"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
