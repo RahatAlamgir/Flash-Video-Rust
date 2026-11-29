@@ -2,5 +2,12 @@
 name = "fv-media"
 version.workspace = true
 edition.workspace = true
+description = "Flash Video: everything that talks to FFmpeg (find, download, probe, thumbnails)"
 
 [dependencies]
+fv-core = { path = "../fv-core" }
+serde_json = "1"
+ureq = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }

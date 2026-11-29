@@ -11,3 +11,5 @@ pub const TEXT: Color32 = Color32::from_rgb(0xe7, 0xe9, 0xee);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(0x9a, 0xa1, 0xb0);
 pub const ACCENT: Color32 = Color32::from_rgb(0x6c, 0x8c, 0xff);
 pub const ACCENT_STRONG: Color32 = Color32::from_rgb(0x4c, 0x6b, 0xdf);
+pub const DANGER: Color32 = Color32::from_rgb(0xff, 0x5d, 0x6c);
+pub const TEXT_FAINT: Color32 = Color32::from_rgb(0x6b, 0x72, 0x80);

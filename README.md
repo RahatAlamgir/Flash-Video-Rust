@@ -26,9 +26,20 @@ crates/
     src/main.rs     Starts the window
     src/app.rs      Main app, lays out the panels
     src/theme/      Colours, fonts, style
-    src/panels/     One file per screen area
+    src/panels/     One file or folder per screen area (panels/timeline/ is split by job)
+    src/actions.rs  Edits shared by buttons, menus and shortcuts
 ```
 
 ## Status
 
-Phase 0 (set up): empty four-panel window with the dark theme.
+- Phase 0 (set up): four-panel window with the dark theme.
+- Phase 1 (core): project data, editing rules, undo/redo in `fv-core` (76 tests).
+- Phase 2 (media): find / download FFmpeg, import files, thumbnails, media panel with grid and list views.
+- Phase 3 (playback): decode video and sound through FFmpeg pipes, sound-card clock, play / pause / scrub in the preview (Space, Home, End; F3 shows a debug line). Timeline comes in Phase 4, so for now double-click media to put it on the timeline.
+- Phase 4 (timeline): ruler, tracks, clips with film strip / waveform, drag / trim / snap, drag media from the library, wheel zoom, right-click menus, S / Delete / Ctrl+Z / Ctrl+Y. Window not yet checked by eye.
+
+Tests that run the real FFmpeg need it on this PC. Point at a folder with `ffmpeg.exe` and `ffprobe.exe`:
+
+```powershell
+$env:FV_FFMPEG_DIR = "C:\path\to\ffmpeg\bin"; cargo test --workspace
+```

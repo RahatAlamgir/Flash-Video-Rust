@@ -73,4 +73,33 @@ impl Clip {
     pub fn end(&self) -> f64 {
         self.start + self.duration()
     }
+
+    /// Where in the source file the timeline time `t` falls (clamped to the used part).
+    pub fn source_time_at(&self, t: f64) -> f64 {
+        (self.in_point + (t - self.start) * self.speed).clamp(self.in_point, self.out_point)
+    }
+
+    /// Is the timeline time `t` inside the clip (start included, end excluded)?
+    pub fn contains(&self, t: f64) -> bool {
+        t >= self.start && t < self.end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_time_follows_start_trim_and_speed() {
+        let mut c = Clip::new(ClipId(1), ClipKind::Video, None);
+        c.start = 10.0;
+        c.in_point = 4.0;
+        c.out_point = 14.0;
+        c.speed = 2.0; // lasts 5 s on the timeline: 10..15
+        assert_eq!(c.source_time_at(10.0), 4.0);
+        assert_eq!(c.source_time_at(12.0), 8.0);
+        assert_eq!(c.source_time_at(0.0), 4.0, "before the clip: clamped");
+        assert_eq!(c.source_time_at(99.0), 14.0, "after the clip: clamped");
+        assert!(c.contains(10.0) && c.contains(14.99) && !c.contains(15.0) && !c.contains(9.9));
+    }
 }

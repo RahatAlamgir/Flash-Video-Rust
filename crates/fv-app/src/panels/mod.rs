@@ -1,4 +1,4 @@
-//! The screen areas. One file per area.
+//! The screen areas. One file or folder per area.
 
 pub mod media;
 pub mod preview;

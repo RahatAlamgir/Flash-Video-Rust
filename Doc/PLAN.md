@@ -177,14 +177,14 @@ UI from `mediaPanel.ts`, `mediaImport.ts`, `dragDrop.ts`, `ffmpegSetup.ts`.
 
 ### Phase 4: Timeline
 Port from: `components/timeline.ts`, `clipVisuals.ts`, `services/timelineDrag.ts`, `ui/timelineLayout.ts`, `utils/wheel.ts`.
-- [ ] Ruler with time labels; playhead moved only from the ruler / red handle.
-- [ ] Tracks (add / remove), clips drawn with colours by kind, names, film strip / waveform / tiled picture,
+- [x] Ruler with time labels; playhead moved only from the ruler / red handle.
+- [x] Tracks (add / remove), clips drawn with colours by kind, names, film strip / waveform / tiled picture,
       drawing only what is on screen.
-- [ ] Drag media from the panel to a track; move clips across time and tracks; trim edges; snapping, Alt to turn off.
-- [ ] Wheel zoom around the mouse (~5%/notch), Shift+wheel sideways, Alt+wheel up/down.
-- [ ] Right-click menus: clip (Split, Split audio, Duplicate, Delete) and empty space (Add track, Remove top track).
-- [ ] Shortcuts: S, Delete, Home, End, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z.
-- [ ] Multi-track playback: higher tracks on top, gaps are black, all audio mixed.
+- [x] Drag media from the panel to a track; move clips across time and tracks; trim edges; snapping, Alt to turn off.
+- [x] Wheel zoom around the mouse (~5%/notch), Shift+wheel sideways, Alt+wheel up/down.
+- [x] Right-click menus: clip (Split, Split audio, Duplicate, Delete) and empty space (Add track, Remove top track).
+- [x] Shortcuts: S, Delete, Home, End, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z.
+- [x] Multi-track playback: higher tracks on top, gaps are black, all audio mixed.
 - **Done when:** a 3-track edit with gaps, trims and splits plays correctly; undo/redo works for every action.
 
 ### Phase 5: Preview editing

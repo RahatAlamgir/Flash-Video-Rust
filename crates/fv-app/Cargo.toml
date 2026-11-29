@@ -11,3 +11,7 @@ path = "src/main.rs"
 [dependencies]
 eframe = { version = "0.37.0", default-features = false, features = ["wgpu", "default_fonts", "wayland", "x11"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
+rfd = "0.18.0"
+fv-core = { path = "../fv-core" }
+fv-media = { path = "../fv-media" }
+cpal = "0.18.2"

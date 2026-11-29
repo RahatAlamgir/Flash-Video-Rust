@@ -5,6 +5,66 @@ Every change to the project or the plan is recorded here with date and time.
 
 ---
 
+## 2026-11-29 09:10 | Phase 4 done (timeline) - not yet seen by eye
+
+Built (`fv-app/src/panels/timeline/`, one small file per job):
+- Ruler with time labels, red playhead (moved only from the ruler), track rows with names (top track first), vertical scroll (Alt+wheel), sideways scroll bar.
+- Clips drawn by hand (no widget per clip), only the part on screen: colours by kind, name, film strip (cut into pieces of whole frames so no picture is wider than 2048 px), waveform bars, tiled pictures, keyframe diamonds, edge grips, selection outline.
+- Mouse: click selects, drag moves (ghost shows where it lands, sticks to edges and the playhead, Alt turns that off, never overlaps), edge grips trim live (one undo step, sticks to the playhead), drag media cards from the library onto a track, wheel zoom around the mouse (about 5% a notch), Shift+wheel sideways, scrolls by itself when dragging at the edge.
+- Right-click menus: clip (Split, Split audio or use its own sound again, Duplicate, Delete) and empty space (Add track, Remove top track). Header buttons Split, Delete, + Track, - Track, zoom slider.
+- Shortcuts S, Delete, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z (plus Space, Home, End from before). `actions.rs` holds the edits shared by buttons, menus and shortcuts.
+- Playback now reacts to edits: cutting, moving or undoing while playing carries on from the playhead (`Playback::project_changed`).
+- 10 new tests that drive the real panel with fake mouse events (select, scrub, move across tracks + undo, trim both edges + undo, wheel zoom, drop from the library, crowded timeline) plus layout, hit-test and landing tests; one playback test (cut while playing). All 54 fv-app tests pass, whole workspace passes, clippy clean, app starts and runs.
+- Not verified: how it looks and feels in the real window (colours, film strip, drag feel, right-click menu), and the wheel on a real mouse.
+
+Differences from the old app:
+- Vertical scrolling and a scroll bar were added (8 tracks do not fit a small panel).
+- A moved clip stays in place, faded, while an outline shows where it will land (the old one slid with the mouse).
+- Menu entries for clip properties (Add / Remove property) come with the properties panel in Phase 6.
+
+## 2026-11-29 03:05 | Phase 3 done (playback) - decision: keep the FFmpeg program, no switch to libraries
+
+Measured with real FFmpeg (1080p25 H.264 decoded to 960x540, release build, this PC):
+- Start-up to the first picture: 61 ms.
+- Streaming: 764 pictures per second (playback needs 25-60), so about 12-30x faster than real time.
+- Scrubbing (a picture at a new time): median 90 ms, slowest 103 ms (target was 150 ms).
+- Headless engine test (60 updates/s, real sound card): after 3.02 s the playhead was 2.74 s (3.02 - 0.25 pre-roll = 2.77),
+  70 pictures shown for 2.74 s of 25 fps video (68 expected), 2.78 s of sound mixed through the card.
+- Dragging the playhead fast through a video: the right picture is on screen 123 ms after the drag stops (only the newest request is done).
+- These are synthetic test videos (x264 ultrafast). A heavier real file (4K, HEVC, long GOP) still needs a try; the trait
+  `FrameSource` is ready for a swap if one turns out too slow.
+
+What was built:
+- `fv-media/decode`: `FrameSource` / `FrameStream` traits, FFmpeg pipe implementation (stream + single picture),
+  sound stream (`atempo` chain for speeds 0.25-4), processes are killed when dropped.
+- `fv-app/playback`: clock driven by the sound card's frame counter (0.25 s pre-roll), mixer (voices, volume smoothing,
+  late sound skips ahead to stay in sync), cpal output, per-clip video layers, scrub worker (newest request wins) with a
+  32-picture cache, planning (what must play at time t; clips are started 1 s / 1.5 s early so they begin on time).
+- Preview: canvas with the picture, Play/Pause, start/end, scrub slider, time label; Space, Home, End; F3 shows a debug line.
+- Videos are drawn as large as fits the canvas (moving, sizing, opacity come in Phase 5). Text, pictures and shapes are not drawn yet (Phase 5-6).
+- 4 + 4 + 7 new tests (decode with real FFmpeg, engine end to end, mixer, clock, planning, cache). All pass, clippy clean.
+- Not verified by eye or ear: how the real window looks and sounds. Test with media in the app (see the README).
+
+## 2026-11-29 02:10 | Phase 2 done (FFmpeg, import, media panel) - window not checked by eye yet
+
+- `fv-media`: finds FFmpeg (dev folder via `FV_FFMPEG_DIR`, app folder, PATH, winget), downloads it with checksum + cancel,
+  reads files with FFprobe (pictures read directly), makes thumbnails, film strips and waveforms. Ported from the old app,
+  Tauri removed, no global state except a small cache of the found path.
+- `fv-app`: worker threads + channel (`jobs/`), file dialog without freezing (`rfd`), drop files on the window,
+  media panel with grid / list view, thumbnail size slider, select, double-click to add to the timeline, right-click menu,
+  remove button, "FFmpeg is needed" dialog with progress, toasts, `--install-ffmpeg` flag for the installer.
+- Tests: 17 unit + 3 real-FFmpeg tests in `fv-media` (generated video, sound and picture are probed, thumbnailed,
+  film-stripped and waveformed), all pass. Whole workspace passes, clippy clean. App ran 10 s without crashing.
+- Not verified: how the window looks, and importing through the real file dialog / drag-and-drop (needs a human).
+- Real download test is marked ignored: `cargo test -p fv-media real_download -- --ignored --nocapture` (80 MB).
+
+Decisions and differences from the old app:
+- No preview copies: FFmpeg decodes everything, so the "Preparing preview" cards are gone.
+- Film strip is capped at 8000 px wide (old: 16000) because graphics cards limit texture sizes; long videos get fewer frames.
+- The film strip and waveform are kept as pixels/bytes; the timeline (Phase 4) turns them into textures.
+- Thumbnails are not cached on disk yet, they are remade on each import. Media view settings are not remembered yet.
+- Two worker threads: quick work (probe, thumbnail) and slow work (film strip, waveform), so an import never waits behind a film strip.
+
 ## 2026-11-29 01:24 | Phase 1 done (core data and editing rules)
 
 - `fv-core` has the full data model (serde), timeline math, placement and snapping.

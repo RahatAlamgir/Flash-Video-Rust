@@ -2,9 +2,19 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod actions;
 mod app;
+mod dialogs;
+mod format;
+mod import;
+mod input;
+mod jobs;
+mod media_store;
 mod panels;
+mod playback;
+mod state;
 mod theme;
+mod widgets;
 
 use eframe::egui;
 
@@ -15,6 +25,11 @@ fn window_icon() -> Option<egui::IconData> {
 }
 
 fn main() -> eframe::Result {
+    // The installer runs `flash-video.exe --install-ffmpeg` at the end of the installation (no window).
+    if std::env::args().any(|a| a == "--install-ffmpeg") {
+        std::process::exit(fv_media::setup::install_for_installer());
+    }
+
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Flash Video")
         .with_inner_size([1440.0, 900.0])
