@@ -15,7 +15,8 @@ rfd = "0.18.0"
 fv-core = { path = "../fv-core" }
 fv-media = { path = "../fv-media" }
 cpal = "0.18.2"
-fv-render = { version = "0.1.0", path = "../fv-render" }
-fv-export = { version = "0.1.0", path = "../fv-export" }
-fv-cutout = { version = "0.1.0", path = "../fv-cutout" }
+fv-render = { version = "1.0.0", path = "../fv-render" }
+fv-export = { version = "1.0.0", path = "../fv-export" }
+fv-cutout = { version = "1.0.0", path = "../fv-cutout" }
 serde_json = "1.0.154"
+serde = { version = "1", features = ["derive"] }

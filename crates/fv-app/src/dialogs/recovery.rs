@@ -2,7 +2,7 @@
 
 use crate::import::requeue_pictures;
 use crate::state::AppState;
-use eframe::egui::{self, Align2, Context, RichText};
+use eframe::egui::{Context, RichText};
 use fv_core::editor::Editor;
 use fv_core::model::project::Project;
 
@@ -29,18 +29,13 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     let Some(project) = &state.recovery.pending else { return };
     let (clips, files) = (project.clips.len(), project.assets.len());
     let (mut restore_it, mut fresh) = (false, false);
-    egui::Window::new("Restore your last session?").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
+    crate::widgets::popup::movable(ctx, "Restore your last session?").show(ctx, |ui| {
         ui.set_width(380.0);
         ui.label("Flash Video did not close normally last time. Your work was saved automatically:");
         ui.label(RichText::new(format!("{clips} clip(s) and {files} file(s) in the library")).strong());
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            if ui.button(RichText::new("Restore").strong()).clicked() {
-                restore_it = true;
-            }
-            if ui.button("Start fresh").clicked() {
-                fresh = true;
-            }
+        crate::widgets::buttons::row(ui, |ui| {
+            restore_it = crate::widgets::buttons::primary(ui, "Restore").clicked();
+            fresh = crate::widgets::buttons::secondary(ui, "Start fresh").clicked();
         });
     });
     if restore_it && let Some(project) = state.recovery.take_pending() {

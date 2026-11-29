@@ -141,7 +141,7 @@ mod tests {
         assert_eq!(clip.kind, ClipKind::Image);
         assert_eq!(clip.overlay.as_ref().unwrap().aspect, 2.0);
         assert_eq!((clip.start, clip.duration()), (2.0, 5.0));
-        assert_eq!(clip.track, 1, "overlays go to the highest free track");
+        assert_eq!(clip.track, 2, "overlays go to the highest free track");
     }
 
     #[test]
@@ -150,9 +150,10 @@ mod tests {
         let a = add_test_video(&mut p, 10.0);
         put_on_timeline(&mut p, a, 0, 0.0);
         put_on_timeline(&mut p, a, 1, 0.0);
+        put_on_timeline(&mut p, a, 2, 0.0);
         let t = add_text_clip(&mut p, 1.0);
-        assert_eq!(p.track_count, 3);
-        assert_eq!(p.clip(t).unwrap().track, 2);
+        assert_eq!(p.track_count, 4);
+        assert_eq!(p.clip(t).unwrap().track, 3);
     }
 
     #[test]

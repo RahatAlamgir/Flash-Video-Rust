@@ -1,6 +1,6 @@
 //! The blocks of the panel: playback, text, shape, appearance, crop, shadow and glow, transitions, audio, source.
 
-use super::controls::{Env, card, choice, note};
+use super::controls::{Env, ROW_HEIGHT, card, choice, note, row};
 use super::look::{Side, look_of, reset_crop, set_crop, set_glow_strength, set_opacity, set_rotation, set_shadow_strength, update_look};
 use crate::cutout::CutoutManager;
 use crate::format::{format_size, format_time};
@@ -60,7 +60,7 @@ pub fn playback(env: &mut Env, ui: &mut Ui, clip: &Clip) {
     let id = clip.id;
     let playhead = env.editor.playhead;
     card(ui, "Playback", |ui| {
-        env.slider(ui, &format!("Speed  {:.2}x", clip.speed), clip.speed, MIN_SPEED..=MAX_SPEED, false, move |p, v| {
+        env.slider_unit(ui, "Speed", clip.speed, MIN_SPEED..=MAX_SPEED, false, "x", move |p, v| {
             update_clip(p, id, Some(v), None);
         });
         let volume = at_playhead(clip, playhead).volume;
@@ -258,10 +258,7 @@ pub fn audio(env: &mut Env, ui: &mut Ui, clip: &Clip, asset: Option<&MediaAsset>
 pub fn source(ui: &mut Ui, asset: &MediaAsset) {
     card(ui, "Source", |ui| {
         let row = |ui: &mut Ui, name: &str, value: String| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(name).color(crate::theme::colors::TEXT_DIM));
-                ui.label(value);
-            });
+            row(ui, name, |ui| ui.add(eframe::egui::Label::new(value).wrap()));
         };
         if asset.kind != AssetKind::Audio {
             row(ui, "Resolution", format!("{} x {}", asset.width, asset.height));
@@ -300,10 +297,11 @@ pub fn keyframes(env: &mut Env, ui: &mut Ui, clip: &Clip) -> Option<f64> {
         let mut remove = None;
         for (i, k) in clip.keyframes.iter().enumerate() {
             ui.horizontal(|ui| {
-                if ui.button(format!("{:.2} s", k.time)).on_hover_text("Go to this keyframe").clicked() {
+                let go_width = (ui.available_width() - ROW_HEIGHT - ui.spacing().item_spacing.x).max(40.0);
+                if ui.add(eframe::egui::Button::new(format!("{:.2} s", k.time)).min_size(vec2(go_width, ROW_HEIGHT))).on_hover_text("Go to this keyframe").clicked() {
                     seek = Some(clip.start + k.time);
                 }
-                if ui.small_button("x").on_hover_text("Remove this keyframe").clicked() {
+                if ui.add(eframe::egui::Button::new("x").min_size(vec2(ROW_HEIGHT, ROW_HEIGHT))).on_hover_text("Remove this keyframe").clicked() {
                     remove = Some(i);
                 }
             });
@@ -328,7 +326,7 @@ pub fn background(env: &mut Env, ui: &mut Ui, clip: &Clip, picking: &mut Option<
         if chroma.enabled {
             env.color(ui, "Colour", &chroma.color, move |p, v| update_look(p, id, |l| l.chroma.color = v));
             let picking_now = *picking == Some(id);
-            if ui.selectable_label(picking_now, if picking_now { "Click the colour in the preview..." } else { "Pick the colour from the preview" }).clicked() {
+            if choice(ui, if picking_now { "Click the colour in the preview..." } else { "Pick the colour from the preview" }, picking_now, "Take the colour from the video in the preview") {
                 *picking = if picking_now { None } else { Some(id) };
             }
             env.slider(ui, "Range", chroma.similarity, 0.0..=1.0, true, move |p, v| update_look(p, id, |l| l.chroma.similarity = v));
@@ -387,10 +385,10 @@ fn ai_cutout(ui: &mut Ui, clip: &Clip, cutouts: &CutoutManager, action: &mut Opt
     let target = mine.map_or_else(|| cutouts.target_of(clip), |r| r.job.target);
     ui.horizontal(|ui| {
         ui.add_enabled_ui(mine.is_none(), |ui| {
-            if ui.selectable_label(target == Target::Person, "Person").on_hover_text("People in video: soft hair edges, steady from frame to frame").clicked() {
+            if choice(ui, "Person", target == Target::Person, "People in video: soft hair edges, steady from frame to frame") {
                 *action = Some(CutoutAction::Choose(id, Target::Person));
             }
-            if ui.selectable_label(target == Target::Product, "Product").on_hover_text("Products and objects: keeps the main object of the picture").clicked() {
+            if choice(ui, "Product", target == Target::Product, "Products and objects: keeps the main object of the picture") {
                 *action = Some(CutoutAction::Choose(id, Target::Product));
             }
         });

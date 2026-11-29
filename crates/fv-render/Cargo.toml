@@ -6,5 +6,5 @@ edition.workspace = true
 [dependencies]
 ab_glyph = "0.2.32"
 fontdb = "0.24.0"
-fv-core = { version = "0.1.0", path = "../fv-core" }
+fv-core = { version = "1.0.0", path = "../fv-core" }
 tiny-skia = "0.12.0"

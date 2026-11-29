@@ -2,21 +2,22 @@
 
 use crate::format::format_time;
 use crate::state::AppState;
-use eframe::egui::{self, RichText, Slider, Ui};
+use crate::widgets::icons::{Icon, icon_button, icon_button_sized};
+use eframe::egui::{RichText, Slider, Ui};
 
 pub const HEIGHT: f32 = 44.0;
 
 pub fn show(ui: &mut Ui, state: &mut AppState) {
     let total = state.editor.project.total_duration();
     ui.horizontal_centered(|ui| {
-        if ui.button("|<").on_hover_text("Go to the start (Home)").clicked() {
+        if icon_button(ui, Icon::ToStart, true).on_hover_text("Go to the start (Home)").clicked() {
             state.playback.seek(&mut state.editor, 0.0);
         }
-        let label = if state.playback.playing { "Pause" } else { "Play" };
-        if ui.add_sized([64.0, 24.0], egui::Button::new(RichText::new(label).strong())).on_hover_text("Play / pause (Space)").clicked() {
+        let icon = if state.playback.playing { Icon::Pause } else { Icon::Play };
+        if icon_button_sized(ui, icon, true, 32.0).on_hover_text("Play / pause (Space)").clicked() {
             state.playback.toggle(&mut state.editor);
         }
-        if ui.button(">|").on_hover_text("Go to the end (End)").clicked() {
+        if icon_button(ui, Icon::ToEnd, true).on_hover_text("Go to the end (End)").clicked() {
             state.playback.seek(&mut state.editor, total);
         }
         ui.label(RichText::new(format!("{} / {}", format_time(state.editor.playhead), format_time(total))).monospace());

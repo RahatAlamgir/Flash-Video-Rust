@@ -7,10 +7,10 @@ A fast desktop video editor for Windows, rebuilt in pure Rust with egui. The old
 
 - **Library:** import videos, sounds and pictures (button or drop on the window), grid or list view, drag onto the timeline.
 - **Timeline:** several tracks, gaps, snapping (Alt turns it off), split / trim / delete / duplicate, split a video's sound
-  into its own clip, wheel zoom, 20-step undo / redo with grouped drags.
+  into its own clip, zoom slider (the wheel scrolls), 20-step undo / redo with grouped drags.
 - **Playback:** video and mixed sound from FFmpeg pipes, a sound-card clock, scrubbing.
 - **Preview editing:** select, move (click onto the centre lines), resize, turn, align; zoom and pan the canvas; resize the
-  canvas by its edge or from the Canvas menu.
+  canvas by its edge or from the Canvas size window (top bar).
 - **Text, shapes (13), pictures** with fill, border, outline, background box, shadow and glow, drawn by `fv-render`
   (the same code for the preview and the export).
 - **Properties:** playback, text, shape, audio and optional blocks (Appearance, Crop, Shadow and glow, Transitions,
@@ -66,6 +66,7 @@ crates/
     src/playback/     Clock, mixer, sound output, video layers, scrubbing
     src/dialogs/      FFmpeg download, export, restore-session windows
     src/theme/        Colours, fonts, style
+    src/widgets/      Shared pieces: pop-up window, buttons, colour picker, eyedropper, icons, one-pop-up-at-a-time rule
 ```
 
 ## Tests

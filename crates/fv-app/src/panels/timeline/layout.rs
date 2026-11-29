@@ -58,13 +58,6 @@ pub fn clamp_scroll(scroll: f32, content: f32, visible: f32) -> f32 {
     scroll.clamp(0.0, (content - visible).max(0.0))
 }
 
-/// The scroll position that keeps the moment under the mouse where it is when the zoom changes.
-/// `mouse_x` is the mouse position measured from the left edge of the visible timeline.
-pub fn scroll_after_zoom(scroll: f32, mouse_x: f32, old_zoom: f32, new_zoom: f32) -> f32 {
-    let time_under_mouse = (mouse_x + scroll) / old_zoom;
-    time_under_mouse * new_zoom - mouse_x
-}
-
 /// The track under a vertical position measured from the top of the first (top) row. The top track is drawn first.
 pub fn track_at(y: f32, track_count: u32) -> u32 {
     let row = (y / TRACK_HEIGHT).floor().max(0.0) as u32;
@@ -122,14 +115,6 @@ mod tests {
         assert!((1.04..1.06).contains(&notch), "{notch}");
         assert!((wheel_zoom_factor(-50.0) * notch - 1.0).abs() < 1e-5, "zooming in then out comes back");
         assert_eq!(wheel_zoom_factor(10_000.0), wheel_zoom_factor(150.0));
-    }
-
-    #[test]
-    fn zoom_keeps_the_moment_under_the_mouse() {
-        let (scroll, mouse, old, new) = (120.0, 300.0, 60.0, 90.0);
-        let time_before = (mouse + scroll) / old;
-        let after = scroll_after_zoom(scroll, mouse, old, new);
-        assert!(((mouse + after) / new - time_before).abs() < 1e-4);
     }
 
     #[test]

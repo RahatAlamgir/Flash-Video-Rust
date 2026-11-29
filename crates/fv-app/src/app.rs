@@ -26,6 +26,7 @@ impl eframe::App for FlashVideoApp {
         for event in state.jobs.poll() {
             import::handle_event(state, &ctx, event);
         }
+        widgets::exclusive::watch_right_click(&ctx);
         input::handle_file_drop(&ctx, state);
         input::handle_shortcuts(&ctx, state);
         state.playback.update(&ctx, &mut state.editor);
@@ -57,6 +58,7 @@ impl eframe::App for FlashVideoApp {
             ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
         widgets::drag_ghost::show(&ctx, state);
+        widgets::eyedropper::update(&ctx);
         state.toasts.show(&ctx);
     }
 

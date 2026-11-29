@@ -226,9 +226,10 @@ fn finish(state: &mut AppState, g: &Geometry, pointer: Option<Pos2>, alt: bool, 
     }
 }
 
-/// Mouse wheel: zoom around the mouse; Shift (or a sideways swipe) scrolls sideways; Alt scrolls up and down.
+/// Mouse wheel: scrolls the tracks up and down; Shift (or a sideways swipe) scrolls left and right.
+/// Zooming is done with the slider and the + / - buttons.
 fn wheel(ctx: &Context, state: &mut AppState, g: &Geometry, content: f32) {
-    let (delta, mods, mouse) = ctx.input(|i| (i.smooth_scroll_delta, i.modifiers, i.pointer.hover_pos()));
+    let (delta, mods) = ctx.input(|i| (i.smooth_scroll_delta, i.modifiers));
     if delta == vec2(0.0, 0.0) {
         return;
     }
@@ -236,15 +237,8 @@ fn wheel(ctx: &Context, state: &mut AppState, g: &Geometry, content: f32) {
     if mods.shift || delta.x.abs() > delta.y.abs() {
         let amount = if delta.x != 0.0 { delta.x } else { delta.y };
         view.scroll_x = clamp_scroll(g.scroll_x - amount, content, g.visible_width());
-    } else if mods.alt {
-        view.scroll_y = (g.scroll_y - delta.y).clamp(0.0, g.max_scroll_y());
     } else {
-        let new_zoom = clamp_zoom(g.zoom * wheel_zoom_factor(delta.y));
-        if new_zoom != g.zoom {
-            let mouse_x = mouse.map_or(g.tracks.center().x, |m| m.x) - g.tracks.left();
-            view.zoom = new_zoom;
-            view.scroll_x = scroll_after_zoom(g.scroll_x, mouse_x, g.zoom, new_zoom).max(0.0);
-        }
+        view.scroll_y = (g.scroll_y - delta.y).clamp(0.0, g.max_scroll_y());
     }
 }
 

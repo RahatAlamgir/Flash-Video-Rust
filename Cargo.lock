@@ -954,7 +954,7 @@ dependencies = [
 
 [[package]]
 name = "fv-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cpal",
  "eframe",
@@ -965,12 +965,13 @@ dependencies = [
  "fv-render",
  "image",
  "rfd",
+ "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "fv-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -978,7 +979,7 @@ dependencies = [
 
 [[package]]
 name = "fv-cutout"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "fv-core",
  "fv-media",
@@ -989,7 +990,7 @@ dependencies = [
 
 [[package]]
 name = "fv-export"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "fv-core",
  "fv-cutout",
@@ -1001,7 +1002,7 @@ dependencies = [
 
 [[package]]
 name = "fv-media"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "fv-core",
  "image",
@@ -1013,7 +1014,7 @@ dependencies = [
 
 [[package]]
 name = "fv-render"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ab_glyph",
  "fontdb",

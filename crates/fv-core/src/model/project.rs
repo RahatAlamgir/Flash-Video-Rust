@@ -6,6 +6,9 @@ use super::clip::{Clip, ClipKind};
 use crate::ids::{AssetId, ClipId};
 use serde::{Deserialize, Serialize};
 
+/// A new project starts with this many tracks.
+pub const DEFAULT_TRACKS: u32 = 3;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     pub assets: Vec<MediaAsset>,
@@ -18,7 +21,7 @@ pub struct Project {
 
 impl Default for Project {
     fn default() -> Self {
-        Self { assets: Vec::new(), clips: Vec::new(), canvas: None, track_count: 2, next_id: 1 }
+        Self { assets: Vec::new(), clips: Vec::new(), canvas: None, track_count: DEFAULT_TRACKS, next_id: 1 }
     }
 }
 

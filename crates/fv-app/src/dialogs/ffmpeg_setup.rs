@@ -2,7 +2,8 @@
 
 use crate::format::format_size;
 use crate::state::AppState;
-use eframe::egui::{self, Align2, Context, ProgressBar};
+use crate::widgets::buttons;
+use eframe::egui::{Context, ProgressBar};
 use fv_media::setup::{Progress, Stage};
 
 #[derive(Clone, Debug, Default)]
@@ -30,10 +31,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     let mut cancel = false;
     let mut close = false;
 
-    egui::Window::new("FFmpeg is needed")
-        .collapsible(false)
-        .resizable(false)
-        .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+    crate::widgets::popup::movable(ctx, "FFmpeg is needed")
         .show(ctx, |ui| {
             ui.set_width(380.0);
             match &state.ffmpeg_dialog {
@@ -45,10 +43,9 @@ pub fn show(ctx: &Context, state: &mut AppState) {
                     );
                     ui.add_space(6.0);
                     ui.label("Download it now? It is about 80 MB, is checked against the publisher's checksum, and is kept in Flash Video's own folder.");
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        start = ui.button("Download FFmpeg").clicked();
-                        close = ui.button("Not now").clicked();
+                    buttons::row(ui, |ui| {
+                        start = buttons::primary(ui, "Download FFmpeg").clicked();
+                        close = buttons::secondary(ui, "Not now").clicked();
                     });
                 }
                 FfmpegDialog::Downloading(progress) => {
@@ -62,15 +59,15 @@ pub fn show(ctx: &Context, state: &mut AppState) {
                     };
                     ui.label(text);
                     ui.add(ProgressBar::new(fraction).animate(fraction == 0.0));
-                    ui.add_space(8.0);
-                    cancel = ui.button("Cancel").clicked();
+                    buttons::row(ui, |ui| {
+                        cancel = buttons::secondary(ui, "Cancel").clicked();
+                    });
                 }
                 FfmpegDialog::Failed(message) => {
                     ui.label(message.as_str());
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        start = ui.button("Try again").clicked();
-                        close = ui.button("Close").clicked();
+                    buttons::row(ui, |ui| {
+                        start = buttons::primary(ui, "Try again").clicked();
+                        close = buttons::secondary(ui, "Cancel").clicked();
                     });
                 }
             }

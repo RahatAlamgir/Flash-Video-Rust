@@ -9,7 +9,7 @@ use eframe::egui::{
 };
 use fv_core::model::asset::{AssetKind, MediaAsset};
 
-const NAME_HEIGHT: f32 = 32.0;
+const NAME_HEIGHT: f32 = 40.0;
 const LIST_ROW_HEIGHT: f32 = 48.0;
 const GAP: f32 = 8.0;
 
@@ -32,9 +32,14 @@ fn details_text(asset: &MediaAsset) -> String {
 
 /// One line of text that ends with "..." when it doesn't fit.
 fn one_line(ui: &Ui, text: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley> {
-    let mut job = LayoutJob::simple_singleline(text.to_owned(), FontId::proportional(12.0), color);
+    rows(ui, text, width, color, 1)
+}
+
+/// Up to `rows` lines of text; the last one ends with "..." when it still doesn't fit.
+fn rows(ui: &Ui, text: &str, width: f32, color: Color32, rows: usize) -> std::sync::Arc<egui::Galley> {
+    let mut job = LayoutJob::simple(text.to_owned(), FontId::proportional(12.0), color, width);
     job.wrap.max_width = width;
-    job.wrap.max_rows = 1;
+    job.wrap.max_rows = rows;
     job.wrap.break_anywhere = true;
     ui.painter().layout_job(job)
 }
@@ -105,11 +110,11 @@ pub fn grid(ui: &mut Ui, state: &AppState, actions: &mut Vec<CardAction>) {
             ui.painter().rect_filled(badge_rect, CornerRadius::same(3), Color32::from_black_alpha(170));
             ui.painter().galley(badge_rect.min + vec2(4.0, 1.0), badge, TEXT);
 
-            let name = one_line(ui, &asset.name, size, if is_selected { TEXT } else { TEXT_DIM });
+            let name = rows(ui, &asset.name, size, if is_selected { TEXT } else { TEXT_DIM }, 2); // two lines, so long names are cut less
             ui.painter().galley(rect.min + vec2(0.0, thumb_h + 4.0), name, TEXT_DIM);
 
             if is_selected {
-                ui.painter().rect_stroke(picture.expand(1.0), CornerRadius::same(5), Stroke::new(2.0, ACCENT), StrokeKind::Outside);
+                ui.painter().rect_stroke(picture, CornerRadius::same(4), Stroke::new(2.0, ACCENT), StrokeKind::Inside); // inside the picture, so the scroll area never clips the top line
             }
             interact(ui, rect, asset, is_selected, actions);
             if (i + 1) % columns == 0 {

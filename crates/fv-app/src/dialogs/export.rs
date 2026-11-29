@@ -3,7 +3,8 @@
 
 use crate::state::AppState;
 use crate::theme::colors::*;
-use eframe::egui::{self, Align2, Context, ProgressBar, RichText, Ui};
+use crate::widgets::buttons;
+use eframe::egui::{self, Context, ProgressBar, RichText, Ui};
 use fv_core::model::project::Project;
 use fv_export::encoders::EncoderInfo;
 use fv_export::from_project::resolve_size;
@@ -44,6 +45,7 @@ impl ExportDialog {
     /// Show the window. The graphics cards are tried in the background the first time.
     pub fn open(&mut self, ctx: &Context) {
         self.open = true;
+        crate::widgets::exclusive::claim(ctx, crate::widgets::exclusive::EXPORT);
         if matches!(self.stage, Stage::Done { .. } | Stage::Failed(_) | Stage::Cancelled) {
             self.stage = Stage::Choosing;
         }
@@ -136,7 +138,7 @@ fn fps_label(fps: u32) -> String {
 }
 
 fn settings_ui(ui: &mut Ui, settings: &mut ExportSettings, encoders: &Option<Vec<EncoderInfo>>, project: &Project) {
-    egui::Grid::new("export-grid").num_columns(2).spacing([14.0, 10.0]).show(ui, |ui| {
+    egui::Grid::new("export-grid").num_columns(2).min_col_width(70.0).spacing([14.0, 10.0]).show(ui, |ui| {
         ui.label("Format");
         ui.horizontal(|ui| {
             ui.selectable_value(&mut settings.format, Format::Mp4, "MP4").on_hover_text("Plays almost everywhere");
@@ -193,6 +195,11 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     if !state.export_dialog.open {
         return;
     }
+    // another pop-up opened: close this one (an export that is running keeps going; the window can be opened again)
+    if crate::widgets::exclusive::yields(ctx, crate::widgets::exclusive::EXPORT) {
+        state.export_dialog.open = false;
+        return;
+    }
 
     let mut close = false;
     let mut choose_file = false;
@@ -201,8 +208,8 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     let project_empty = state.editor.project.clips.is_empty();
 
     let dialog = &mut state.export_dialog;
-    egui::Window::new("Export").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
-        ui.set_width(420.0);
+    crate::widgets::popup::movable(ctx, "Export").show(ctx, |ui| {
+        ui.set_width(334.0);
         match &dialog.stage {
             Stage::Choosing => {
                 if project_empty {
@@ -210,12 +217,11 @@ pub fn show(ctx: &Context, state: &mut AppState) {
                 } else {
                     settings_ui(ui, &mut dialog.settings, &dialog.encoders, &state.editor.project);
                 }
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if ui.add_enabled(!project_empty, egui::Button::new(RichText::new("Export...").strong())).clicked() {
+                buttons::row(ui, |ui| {
+                    if buttons::primary_enabled(ui, !project_empty, "Export...").clicked() {
                         choose_file = true;
                     }
-                    if ui.button("Close").clicked() {
+                    if buttons::secondary(ui, "Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -226,43 +232,43 @@ pub fn show(ctx: &Context, state: &mut AppState) {
             Stage::Running { percent, seconds, .. } => {
                 ui.label(format!("Exporting... {:.0}% ({} made)", percent, crate::format::format_time(*seconds)));
                 ui.add(ProgressBar::new((*percent / 100.0) as f32).show_percentage());
-                ui.add_space(8.0);
-                if ui.button("Cancel").clicked() {
-                    cancel = true;
-                }
+                buttons::row(ui, |ui| {
+                    if buttons::secondary(ui, "Cancel").clicked() {
+                        cancel = true;
+                    }
+                });
             }
             Stage::Done { path } => {
                 ui.label(RichText::new("The video is ready.").strong());
                 ui.label(RichText::new(path).color(TEXT_DIM).size(11.0));
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Show in folder").clicked() {
-                        reveal = Some(path.clone());
-                    }
-                    if ui.button("Close").clicked() {
+                buttons::row(ui, |ui| {
+                    if buttons::primary(ui, "OK").clicked() {
                         close = true;
+                    }
+                    if buttons::secondary(ui, "Show in folder").clicked() {
+                        reveal = Some(path.clone());
                     }
                 });
             }
             Stage::Failed(message) => {
                 ui.label(RichText::new("The export did not work.").color(DANGER).strong());
                 egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| ui.label(RichText::new(message).size(11.0)));
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Back").clicked() {
+                buttons::row(ui, |ui| {
+                    if buttons::primary(ui, "Back").clicked() {
                         dialog.stage = Stage::Choosing;
                     }
-                    if ui.button("Close").clicked() {
+                    if buttons::secondary(ui, "Cancel").clicked() {
                         close = true;
                     }
                 });
             }
             Stage::Cancelled => {
                 ui.label("The export was cancelled.");
-                ui.add_space(8.0);
-                if ui.button("Back").clicked() {
-                    dialog.stage = Stage::Choosing;
-                }
+                buttons::row(ui, |ui| {
+                    if buttons::primary(ui, "Back").clicked() {
+                        dialog.stage = Stage::Choosing;
+                    }
+                });
             }
         }
     });

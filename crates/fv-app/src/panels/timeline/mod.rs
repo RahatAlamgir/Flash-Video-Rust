@@ -21,6 +21,7 @@ mod tests;
 use crate::actions;
 use crate::state::AppState;
 use crate::theme::colors::*;
+use crate::widgets::icons::{Icon, icon_button};
 use eframe::egui::{self, Align2, CursorIcon, FontId, RichText, Sense, Ui};
 use fv_core::edit::add::{Placement, add_clip_from_asset};
 use fv_core::ids::AssetId;
@@ -81,10 +82,10 @@ fn header(ui: &mut Ui, state: &mut AppState, now: f64) {
         ui.heading("Timeline");
         ui.add_space(8.0);
         let selected = state.editor.selected_clip;
-        if ui.add_enabled(selected.is_some(), egui::Button::new("Split")).on_hover_text("Split at the playhead (S)").clicked() {
+        if icon_button(ui, Icon::Split, selected.is_some()).on_hover_text("Split at the playhead (S)").clicked() {
             actions::split(state, now);
         }
-        if ui.add_enabled(selected.is_some(), egui::Button::new("Delete")).on_hover_text("Delete the selected clip (Del)").clicked() {
+        if icon_button(ui, Icon::Trash, selected.is_some()).on_hover_text("Delete the selected clip (Del)").clicked() {
             actions::delete_selected(state, now);
         }
         ui.add_space(8.0);
@@ -104,7 +105,7 @@ fn header(ui: &mut Ui, state: &mut AppState, now: f64) {
             if ui.small_button("-").on_hover_text("Zoom out").clicked() {
                 view.zoom = clamp_zoom(view.zoom / 1.4);
             }
-            ui.label(RichText::new("Scroll to zoom  |  Alt: drag without sticking").color(TEXT_FAINT).size(11.0));
+            ui.label(RichText::new("Scroll: up / down  |  Shift + scroll: left / right  |  Alt: drag without sticking").color(TEXT_FAINT).size(11.0));
         });
     });
 }

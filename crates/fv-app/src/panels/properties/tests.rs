@@ -97,9 +97,9 @@ fn a_slider_drag_is_one_undo_step_and_a_click_is_one_too() {
     };
     frame(&mut rig, vec![], &mut slider_rect);
     frame(&mut rig, vec![], &mut slider_rect);
-    // the slider is the lower part of that rectangle (the label is above it)
-    let y = slider_rect.bottom() - 9.0;
-    let (from, to) = (pos2(slider_rect.left() + 20.0, y), pos2(slider_rect.left() + 120.0, y));
+    // the slider is on the right of the label, in the row at the bottom of that rectangle
+    let y = slider_rect.bottom() - 14.0;
+    let (from, to) = (pos2(slider_rect.left() + 130.0, y), pos2(slider_rect.left() + 200.0, y));
     let press = |pos: Pos2, pressed: bool| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
     frame(&mut rig, vec![Event::PointerMoved(from)], &mut slider_rect);
     frame(&mut rig, vec![press(from, true)], &mut slider_rect);
@@ -259,4 +259,60 @@ fn the_cutout_part_of_the_block_draws_in_every_state_and_its_buttons_act() {
 
     apply(&mut rig.state, 5.0, BlockChoice::Remove(clip, BlockId::Background));
     assert!(rig.state.editor.project.clip(clip).unwrap().cutout().is_none(), "Remove property also takes the cut-out off");
+}
+
+/// Every kind of row starts its control at the same x, and every row is the same height.
+#[test]
+fn the_rows_of_a_block_line_up() {
+    let mut rig = Rig::new();
+    let clip = rig.video();
+    let spots = std::cell::RefCell::new(Vec::<(&str, Rect)>::new());
+    for _ in 0..2 {
+        spots.borrow_mut().clear();
+        let Rig { state, time, ctx } = &mut rig;
+        *time += 0.05;
+        let raw = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(320.0, 600.0))), time: Some(*time), ..Default::default() };
+        let now = *time;
+        let mut out = ctx.run_ui(raw, |ui| {
+            let mut env = controls::Env::new(&mut state.editor, now);
+            let note = |name: &'static str, r: Rect| spots.borrow_mut().push((name, r));
+            let at = |ui: &mut Ui| ui.cursor().min;
+            let start = at(ui);
+            env.number(ui, "Blur", 0.5, 0.0..=1.0, 0.05, 100.0, "%", move |_, _| {});
+            note("number", Rect::from_min_max(start, at(ui)));
+            let start = at(ui);
+            env.combo(ui, "t-combo", "Enter", &["None".to_owned()], 0, |_, _| {});
+            note("combo", Rect::from_min_max(start, at(ui)));
+            let start = at(ui);
+            env.slider(ui, "Opacity", 1.0, 0.0..=1.0, true, move |_, _| {});
+            note("slider", Rect::from_min_max(start, at(ui)));
+            let _ = clip;
+        });
+        out.textures_delta.clear();
+    }
+    // the control of each row begins where the name column ends: the three rows are the same height
+    let spots = spots.into_inner();
+    assert_eq!(spots.len(), 3);
+    let heights: Vec<f32> = spots.iter().map(|(_, r)| r.height()).collect();
+    assert!(heights.windows(2).all(|w| (w[0] - w[1]).abs() < 1.5), "same height: {heights:?}");
+}
+
+/// A short name and a long name leave the control at the same x.
+#[test]
+fn controls_start_at_the_same_x_whatever_the_name() {
+    let ctx = Context::default();
+    let xs = std::cell::RefCell::new(Vec::<f32>::new());
+    for t in [0.05, 0.1] {
+        xs.borrow_mut().clear();
+        let raw = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(320.0, 400.0))), time: Some(t), ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| {
+            for name in ["Blur", "Border opacity", "Seconds"] {
+                controls::row(ui, name, |ui| xs.borrow_mut().push(ui.next_widget_position().x));
+            }
+        });
+        out.textures_delta.clear();
+    }
+    let xs = xs.into_inner();
+    assert!(xs.windows(2).all(|w| (w[0] - w[1]).abs() < 0.5), "{xs:?}");
+    assert!(xs[0] > controls::LABEL_WIDTH, "the name column is as wide as promised: {xs:?}");
 }

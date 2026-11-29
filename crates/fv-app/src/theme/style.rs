@@ -27,9 +27,11 @@ pub fn apply(ctx: &Context) {
     w.inactive.weak_bg_fill = BG_3;
     w.hovered.bg_fill = Color32Ext::lighten();
     w.hovered.weak_bg_fill = Color32Ext::lighten();
+    w.open.weak_bg_fill = BG_1; // the title bar of a pop-up uses this: same colour as the window body
     w.active.bg_fill = ACCENT_STRONG;
     w.active.weak_bg_fill = ACCENT_STRONG;
     ctx.set_visuals(v);
+    ctx.global_style_mut(|s| s.spacing.interact_size.y = 24.0); // every button, box and drop-down is the same height
 }
 
 /// Small helper so the hover colour lives in one place.

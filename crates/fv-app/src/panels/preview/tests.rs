@@ -296,13 +296,18 @@ fn the_canvas_button_in_the_top_bar_opens_and_closes_the_menu() {
     bar(&mut rig, vec![]);
     assert!(rig.state.preview.canvas_menu_open, "the menu opened");
 
-    // pick a preset inside the menu is covered by the core tests; clicking elsewhere closes it
+    // it is a window that stays open (it can be moved); the button closes it again
     let away = pos2(900.0, 600.0);
     bar(&mut rig, vec![Event::PointerMoved(away)]);
     bar(&mut rig, vec![Event::PointerButton { pos: away, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }]);
     bar(&mut rig, vec![Event::PointerButton { pos: away, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }]);
     bar(&mut rig, vec![]);
-    assert!(!rig.state.preview.canvas_menu_open, "clicking away closed it");
+    assert!(rig.state.preview.canvas_menu_open, "clicking elsewhere does not close the window");
+    bar(&mut rig, vec![Event::PointerMoved(click_at)]);
+    bar(&mut rig, vec![Event::PointerButton { pos: click_at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }]);
+    bar(&mut rig, vec![Event::PointerButton { pos: click_at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }]);
+    bar(&mut rig, vec![]);
+    assert!(!rig.state.preview.canvas_menu_open, "the button closes it");
 }
 
 #[test]

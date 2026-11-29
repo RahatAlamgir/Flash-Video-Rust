@@ -17,7 +17,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !ifndef VERSION
-  !define VERSION "0.1.0"
+  !define VERSION "1.0.0"
 !endif
 !ifndef EXE
   !define EXE "..\target\release\flash-video.exe"

@@ -2,7 +2,7 @@
 //! dragging a slider is one undo step and a click is one undo step.
 
 use crate::theme::colors::*;
-use eframe::egui::{self, ComboBox, DragValue, Response, RichText, Slider, Ui};
+use eframe::egui::{self, Align, ComboBox, DragValue, Layout, Response, RichText, Slider, Ui, vec2};
 use fv_core::editor::Editor;
 use fv_core::model::project::Project;
 use std::ops::RangeInclusive;
@@ -49,14 +49,25 @@ impl<'a> Env<'a> {
         self.changed = true;
     }
 
-    /// A slider with its name and value above it. `percent` shows 0..1 as 0%..100%.
+    /// A slider with its name on the left. `percent` shows 0..1 as 0%..100%.
     pub fn slider(&mut self, ui: &mut Ui, label: &str, value: f64, range: RangeInclusive<f64>, percent: bool, apply: impl FnOnce(&mut Project, f64)) {
+        self.slider_unit(ui, label, value, range, percent, "", apply);
+    }
+
+    /// Same as `slider`, with a unit after the number (for example "x").
+    #[allow(clippy::too_many_arguments)]
+    pub fn slider_unit(&mut self, ui: &mut Ui, label: &str, value: f64, range: RangeInclusive<f64>, percent: bool, unit: &str, apply: impl FnOnce(&mut Project, f64)) {
         let mut v = value;
-        ui.label(RichText::new(label).color(TEXT_DIM).size(12.0));
-        ui.spacing_mut().slider_width = (ui.available_width() - 70.0).max(60.0);
-        let mut slider = Slider::new(&mut v, range);
-        slider = if percent { slider.custom_formatter(|n, _| format!("{:.0}%", n * 100.0)).custom_parser(|s| s.trim().trim_end_matches('%').parse::<f64>().ok().map(|n| n / 100.0)) } else { slider.max_decimals(2) };
-        let response = ui.add(slider);
+        let response = row(ui, label, |ui| {
+            ui.spacing_mut().slider_width = (ui.available_width() - 64.0).max(40.0);
+            let mut slider = Slider::new(&mut v, range);
+            slider = if percent {
+                slider.custom_formatter(|n, _| format!("{:.0}%", n * 100.0)).custom_parser(|s| s.trim().trim_end_matches('%').parse::<f64>().ok().map(|n| n / 100.0))
+            } else {
+                slider.max_decimals(2).suffix(unit.to_owned())
+            };
+            ui.add(slider)
+        });
         self.after_drag(&response, |p| apply(p, v));
     }
 
@@ -64,12 +75,7 @@ impl<'a> Env<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn number(&mut self, ui: &mut Ui, label: &str, value: f64, range: RangeInclusive<f64>, step: f64, scale: f64, suffix: &str, apply: impl FnOnce(&mut Project, f64)) {
         let mut shown = value * scale;
-        let response = ui
-            .horizontal(|ui| {
-                ui.label(RichText::new(label).color(TEXT_DIM).size(12.0));
-                ui.add(DragValue::new(&mut shown).range(range.start() * scale..=range.end() * scale).speed(step).suffix(suffix.to_owned()))
-            })
-            .inner;
+        let response = row(ui, label, |ui| ui.add(DragValue::new(&mut shown).range(range.start() * scale..=range.end() * scale).speed(step).suffix(suffix.to_owned())));
         self.after_drag(&response, |p| apply(p, shown / scale));
     }
 
@@ -84,12 +90,7 @@ impl<'a> Env<'a> {
     pub fn color(&mut self, ui: &mut Ui, label: &str, hex: &str, apply: impl FnOnce(&mut Project, String)) {
         let (r, g, b) = fv_render::parse_hex(hex);
         let mut rgb = [r, g, b];
-        let changed = ui
-            .horizontal(|ui| {
-                ui.label(RichText::new(label).color(TEXT_DIM).size(12.0));
-                ui.color_edit_button_srgb(&mut rgb).changed()
-            })
-            .inner;
+        let changed = row(ui, label, |ui| crate::widgets::color_picker::color_button(ui, label, &mut rgb));
         if changed {
             let text = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
             self.typing(|p| apply(p, text));
@@ -99,9 +100,8 @@ impl<'a> Env<'a> {
     /// A drop-down list of choices; `apply` gets the chosen index.
     pub fn combo(&mut self, ui: &mut Ui, id: &str, label: &str, options: &[String], current: usize, apply: impl FnOnce(&mut Project, usize)) {
         let mut chosen = None;
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(label).color(TEXT_DIM).size(12.0));
-            ComboBox::from_id_salt(id).selected_text(options.get(current).cloned().unwrap_or_default()).show_ui(ui, |ui| {
+        row(ui, label, |ui| {
+            ComboBox::from_id_salt(id).width(ui.available_width()).selected_text(options.get(current).cloned().unwrap_or_default()).show_ui(ui, |ui| {
                 for (i, name) in options.iter().enumerate() {
                     if ui.selectable_label(i == current, name).clicked() {
                         chosen = Some(i);
@@ -126,7 +126,23 @@ impl<'a> Env<'a> {
 
 /// A button of a group where one is chosen. Returns true when it was clicked.
 pub fn choice(ui: &mut Ui, text: impl Into<egui::WidgetText>, selected: bool, hint: &str) -> bool {
-    ui.selectable_label(selected, text).on_hover_text(hint).clicked()
+    ui.add(egui::Button::new(text).selected(selected).min_size(vec2(28.0, ROW_HEIGHT))).on_hover_text(hint).clicked()
+}
+
+/// Every row of a block has the same height and a name column of the same width, so the controls line up.
+pub const ROW_HEIGHT: f32 = 24.0;
+pub const LABEL_WIDTH: f32 = 92.0;
+
+/// A name on the left (always the same width) and its control filling the rest of the row.
+pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_WIDTH, ROW_HEIGHT), Layout::left_to_right(Align::Center), |ui| {
+            ui.set_min_size(vec2(LABEL_WIDTH, ROW_HEIGHT)); // without this the cell shrinks to the text
+            ui.add(egui::Label::new(RichText::new(label.trim_end()).color(TEXT_DIM).size(12.0)).truncate());
+        });
+        add(ui)
+    })
+    .inner
 }
 
 /// A small heading line inside a block.

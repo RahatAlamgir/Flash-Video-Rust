@@ -160,19 +160,35 @@ fn dragging_the_right_edge_shortens_the_clip() {
 }
 
 #[test]
-fn the_wheel_zooms_in_and_keeps_the_moment_under_the_mouse() {
+fn the_wheel_scrolls_up_and_down_and_shift_scrolls_sideways_but_nothing_zooms() {
     let mut rig = Rig::new();
+    rig.state.editor.project.track_count = 12; // more rows than fit, so there is something to scroll
+    rig.state.editor.project.clips[0].start = 30.0; // and a long way to the right
+    rig.state.timeline.zoom = 100.0;
     let g = rig.geo();
     let mouse = pos2(g.x_of(3.0), g.tracks.center().y);
     let zoom_before = rig.state.timeline.zoom;
     rig.mouse_move(mouse);
-    rig.frame(vec![Event::MouseWheel { unit: MouseWheelUnit::Point, delta: vec2(0.0, 100.0), phase: TouchPhase::Move, source: MouseWheelSource::Wheel, modifiers: Modifiers::NONE }]);
+    rig.frame(vec![]);
+    assert!(rig.geo().max_scroll_y() > 0.0, "the rig must have rows to scroll");
+
+    let wheel = |modifiers| Event::MouseWheel { unit: MouseWheelUnit::Point, delta: vec2(0.0, -80.0), phase: TouchPhase::Move, source: MouseWheelSource::Wheel, modifiers };
+    rig.frame(vec![wheel(Modifiers::NONE)]);
     for _ in 0..10 {
         rig.frame(vec![]);
     }
-    let after = rig.geo();
-    assert!(rig.state.timeline.zoom > zoom_before, "zoom {} -> {}", zoom_before, rig.state.timeline.zoom);
-    assert!((after.time_at(mouse.x) - 3.0).abs() < 0.3, "the moment under the mouse moved to {}", after.time_at(mouse.x));
+    assert!(rig.state.timeline.scroll_y > 0.0, "the wheel scrolls the tracks");
+    assert_eq!(rig.state.timeline.scroll_x, 0.0, "and not sideways");
+    assert_eq!(rig.state.timeline.zoom, zoom_before, "and does not zoom");
+
+    let y_before = rig.state.timeline.scroll_y;
+    rig.frame(vec![Event::ModifiersChanged(Modifiers::SHIFT), wheel(Modifiers::SHIFT)]);
+    for _ in 0..10 {
+        rig.frame(vec![]);
+    }
+    assert!(rig.state.timeline.scroll_x > 0.0, "shift + wheel scrolls sideways");
+    assert_eq!(rig.state.timeline.scroll_y, y_before, "and not up and down");
+    assert_eq!(rig.state.timeline.zoom, zoom_before);
 }
 
 #[test]

@@ -68,6 +68,7 @@ fn canvas_area(ui: &mut Ui, state: &mut AppState) {
         let text = RichText::new(canvas_menu::label(state)).size(11.0).color(TEXT_DIM);
         if ui.put(chip, Button::new(text).frame(false)).on_hover_text("Canvas size. Click to change it.").clicked() {
             state.preview.canvas_menu_open = true;
+            crate::widgets::exclusive::claim(ui.ctx(), crate::widgets::exclusive::CANVAS);
         }
     }
     zoom_controls(ui, state, area);
