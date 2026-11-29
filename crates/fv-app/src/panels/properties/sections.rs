@@ -274,3 +274,92 @@ pub fn source(ui: &mut Ui, asset: &MediaAsset) {
         row(ui, "Path", asset.path.display().to_string());
     });
 }
+
+/// Keyframes: add one at the playhead, go to one, remove one. Returns a moment to move the playhead to.
+pub fn keyframes(env: &mut Env, ui: &mut Ui, clip: &Clip) -> Option<f64> {
+    use fv_core::edit::keyframes::{keyframe_index_at, local_time_of, remove_keyframe, toggle_keyframe_at_playhead};
+    let id = clip.id;
+    let playhead = env.editor.playhead;
+    let local = local_time_of(clip, playhead);
+    let on_key = local.is_some_and(|t| keyframe_index_at(clip, t).is_some());
+    let mut seek = None;
+    card(ui, "Keyframes", |ui| {
+        let text = match local {
+            None => "Move the playhead onto this clip to add a keyframe.",
+            Some(_) if !clip.keyframes.is_empty() => "Move the playhead and change anything (drag it, turn it, move a slider): a keyframe is made at the playhead.",
+            Some(_) if clip.kind == ClipKind::Audio => "A keyframe records the volume at this moment. Add one, move the playhead, change the volume, and it glides.",
+            Some(_) => "A keyframe records everything at this moment: position, size, turn, opacity, crop and volume. Add one, move the playhead, change any of them, and they glide.",
+        };
+        note(ui, text);
+        let label = if on_key { "Remove keyframe here (K)" } else { "Add keyframe here (K)" };
+        if ui.add_enabled(local.is_some(), eframe::egui::Button::new(label)).clicked() {
+            env.once(|p| toggle_keyframe_at_playhead(p, id, playhead));
+        }
+        let mut remove = None;
+        for (i, k) in clip.keyframes.iter().enumerate() {
+            ui.horizontal(|ui| {
+                if ui.button(format!("{:.2} s", k.time)).on_hover_text("Go to this keyframe").clicked() {
+                    seek = Some(clip.start + k.time);
+                }
+                if ui.small_button("x").on_hover_text("Remove this keyframe").clicked() {
+                    remove = Some(i);
+                }
+            });
+        }
+        if let Some(i) = remove {
+            env.once(|p| remove_keyframe(p, id, i));
+        }
+    });
+    seek
+}
+
+/// Remove one colour (a green screen).
+pub fn background(env: &mut Env, ui: &mut Ui, clip: &Clip, picking: &mut Option<ClipId>) {
+    let chroma = match (&clip.transform, &clip.overlay) {
+        (Some(t), _) if clip.kind == ClipKind::Video => t.chroma.clone(),
+        (_, Some(o)) => o.chroma.clone(),
+        _ => return,
+    };
+    let id = clip.id;
+    card(ui, "Remove background", |ui| {
+        env.checkbox(ui, "Remove one colour (green screen)", chroma.enabled, move |p, v| update_look(p, id, |l| l.chroma.enabled = v));
+        if chroma.enabled {
+            env.color(ui, "Colour", &chroma.color, move |p, v| update_look(p, id, |l| l.chroma.color = v));
+            let picking_now = *picking == Some(id);
+            if ui.selectable_label(picking_now, if picking_now { "Click the colour in the preview..." } else { "Pick the colour from the preview" }).clicked() {
+                *picking = if picking_now { None } else { Some(id) };
+            }
+            env.slider(ui, "Range", chroma.similarity, 0.0..=1.0, true, move |p, v| update_look(p, id, |l| l.chroma.similarity = v));
+            env.slider(ui, "Soft edge", chroma.softness, 0.0..=1.0, true, move |p, v| update_look(p, id, |l| l.chroma.softness = v));
+            note(ui, "Everything close to the colour becomes see-through, so what is on the tracks below shows instead. Raise Range until the background is gone, and Soft edge to blend the border.");
+        }
+    });
+}
+
+/// Clean-up for videos: noise, sharpness and colour.
+pub fn enhance(env: &mut Env, ui: &mut Ui, clip: &Clip) {
+    use super::look::{EnhanceValue, set_enhance_value, update_enhance};
+    use fv_core::model::look::EnhanceSettings;
+    let Some(e) = clip.transform.as_ref().map(|t| t.enhance.clone()) else { return };
+    let id = clip.id;
+    let playhead = env.editor.playhead;
+    let m = at_playhead(clip, playhead);
+    card(ui, "Enhance", |ui| {
+        note(ui, "With keyframes, Sharpen, Brightness, Contrast and Colour are set at the playhead and change over time.");
+        env.combo(ui, "enh-denoise", "Noise", &strings(&DENOISE), usize::from(e.denoise).min(3), move |p, i| update_enhance(p, id, |s| s.denoise = i as u8));
+        env.slider(ui, "Sharpen", m.sharpen, 0.0..=1.0, true, move |p, v| set_enhance_value(p, id, playhead, EnhanceValue::Sharpen, v));
+        env.slider(ui, "Brightness", m.brightness, -0.5..=0.5, true, move |p, v| set_enhance_value(p, id, playhead, EnhanceValue::Brightness, v));
+        env.slider(ui, "Contrast", m.contrast, 0.5..=1.5, true, move |p, v| set_enhance_value(p, id, playhead, EnhanceValue::Contrast, v));
+        env.slider(ui, "Colour", m.saturation, 0.0..=2.0, true, move |p, v| set_enhance_value(p, id, playhead, EnhanceValue::Saturation, v));
+        env.checkbox(ui, "Smooth slow motion", e.smooth_slow, move |p, v| update_enhance(p, id, |s| s.smooth_slow = v));
+        ui.horizontal(|ui| {
+            if ui.button("Auto enhance").clicked() {
+                env.once(|p| update_enhance(p, id, |s| *s = EnhanceSettings { denoise: 1, sharpen: 0.35, contrast: 1.08, saturation: 1.1, ..EnhanceSettings::default() }));
+            }
+            if ui.button("Reset").clicked() {
+                env.once(|p| update_enhance(p, id, |s| *s = EnhanceSettings::default()));
+            }
+        });
+        note(ui, "Colour changes show here. Noise, sharpening and smooth slow motion are applied when you export.");
+    });
+}

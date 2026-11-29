@@ -212,10 +212,10 @@ Port from: `components/properties.ts`, `blocks.ts`, `collapsible.ts`, `overlaySe
 
 ### Phase 7: Keyframes, chroma key, enhance
 Port from: `motionSection.ts`, `services/keyframes.ts`, `overlay/chromaKey.ts`, `enhance` parts of `geometry.ts`.
-- [ ] Keyframes block (add here, list, jump, remove, K key), diamonds on clips, sliders show the value at the playhead,
+- [x] Keyframes block (add here, list, jump, remove, K key), diamonds on clips, sliders show the value at the playhead,
       Fit/Fill off and only corners resize while a clip has keyframes.
-- [ ] Chroma key (colour, range, soft edge, eyedropper from the preview) with the colorkey-matching formula.
-- [ ] Enhance (brightness, contrast, saturation in preview; denoise, sharpen, smooth slow only in export; Auto enhance).
+- [x] Chroma key (colour, range, soft edge, eyedropper from the preview) with the colorkey-matching formula.
+- [x] Enhance (brightness, contrast, saturation in preview; denoise, sharpen, smooth slow only in export; Auto enhance).
 - **Done when:** a keyframed move plays smoothly in the preview, and a green-screen clip is keyed.
 
 ### Phase 8: Export

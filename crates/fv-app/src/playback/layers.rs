@@ -8,6 +8,7 @@ use fv_media::thumbnail::{Rgba, fit_box};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
+use fv_render::{Grade, apply_grade};
 
 /// Pictures are decoded no bigger than this (the preview does not need more).
 const DECODE_MAX: (u32, u32) = (960, 540);
@@ -29,6 +30,9 @@ pub struct Layer {
     pub shown_key: Option<i64>,
     /// A picture that was asked for and has not arrived: (frame number, request number).
     pub requested: Option<(i64, u64)>,
+    /// The picture as decoded, kept so it can be graded again when the settings change.
+    last: Option<Arc<Rgba>>,
+    grade: Grade,
 }
 
 impl Layer {
@@ -47,6 +51,8 @@ impl Layer {
             stream_failed: false,
             shown_key: None,
             requested: None,
+            last: None,
+            grade: Grade::default(),
         }
     }
 
@@ -70,9 +76,36 @@ impl Layer {
         self.stream_failed = false;
     }
 
-    /// Put a picture on screen.
-    pub fn show(&mut self, ctx: &Context, image: &Rgba) {
-        let color = ColorImage::from_rgba_premultiplied([image.width as usize, image.height as usize], &image.data);
+    /// Put a picture on screen (with the layer's colour changes and background removal applied).
+    pub fn show(&mut self, ctx: &Context, image: Arc<Rgba>) {
+        self.last = Some(image);
+        self.upload(ctx);
+    }
+
+    /// Change how the picture is graded; the picture on screen is redone when it differs.
+    pub fn set_grade(&mut self, ctx: &Context, grade: Grade) {
+        if grade != self.grade {
+            self.grade = grade;
+            if self.last.is_some() {
+                self.upload(ctx);
+            }
+        }
+    }
+
+    /// The colour of the picture as decoded (before any change) at (`u`, `v`), each 0 to 1 across it.
+    pub fn sample(&self, u: f32, v: f32) -> Option<[u8; 3]> {
+        let image = self.last.as_ref()?;
+        let x = ((u * image.width as f32) as i64).clamp(0, i64::from(image.width) - 1) as usize;
+        let y = ((v * image.height as f32) as i64).clamp(0, i64::from(image.height) - 1) as usize;
+        let i = (y * image.width as usize + x) * 4;
+        image.data.get(i..i + 3).map(|p| [p[0], p[1], p[2]])
+    }
+
+    fn upload(&mut self, ctx: &Context) {
+        let Some(image) = &self.last else { return };
+        let mut data = image.data.clone();
+        apply_grade(&mut data, &self.grade);
+        let color = ColorImage::from_rgba_premultiplied([image.width as usize, image.height as usize], &data);
         match &mut self.texture {
             Some(texture) => texture.set(color, TextureOptions::LINEAR),
             None => self.texture = Some(ctx.load_texture(format!("layer-{}", self.clip.0), color, TextureOptions::LINEAR)),
@@ -109,7 +142,7 @@ impl Layer {
         }
         match newest {
             Some(frame) => {
-                self.show(ctx, &frame.image);
+                self.show(ctx, Arc::new(frame.image));
                 true
             }
             None => false,

@@ -5,6 +5,17 @@ Every change to the project or the plan is recorded here with date and time.
 
 ---
 
+## 2026-11-29 10:14 | Phase 7 done (keyframes, remove background, enhance) - not yet seen by eye
+
+Built:
+- Keyframes block (shown after Add property or when a clip has keyframes; sounds can have one for volume): add / remove at the playhead, list with go-to and remove, K key. Diamonds on clips and "drag makes a keyframe at the playhead" already worked; Fit and Fill are greyed out in the right-click menu while a clip has keyframes, and only corner handles resize. Sliders (opacity, rotation, crop, volume, shadow / glow strength, sharpen, brightness, contrast, colour) show and change the value at the playhead when keyframes exist.
+- Remove background block for videos and pictures: colour, range, soft edge and an eyedropper that takes the colour from the picture in the preview (one click, Esc or a click beside the picture puts it away). `fv-render::grade` holds the same colorkey formula as the old app / export; videos are keyed on the CPU after decoding (the decoded frame is kept so a change redoes it instantly, also while paused), pictures before they are drawn.
+- Enhance block for videos: noise, sharpen, brightness, contrast, colour, smooth slow motion, Auto enhance, Reset. Brightness / contrast / colour show in the preview (CPU grade); noise, sharpen and smooth slow motion are saved for the export (Phase 8), as in the old app.
+- Remove property resets each block (clears keyframes, switches the key off, resets enhance...).
+- 11 new tests (grade maths, grade from keyframes, keyframed move glides, dragging a keyframed object, eyedropper on a real PNG, block add / remove, K key). Whole workspace passes (108 in the app), clippy clean, app starts.
+- Not verified by eye or against a real green-screen video: how the key looks on real footage and how fast the CPU grade is on a 4K video (frames are 960x540, so cost is small; measured only by reasoning).
+- The AI cut-out part of "Remove background" comes with Phase 9.
+
 ## 2026-11-29 10:02 | Phase 6 done (properties panel, text / shapes / pictures) - not yet seen by eye
 
 Built:

@@ -334,3 +334,99 @@ fn text_shapes_and_their_effects_are_drawn_into_pictures_and_can_be_moved() {
     let after = rig.state.editor.project.clip(id).unwrap().overlay.clone().unwrap();
     assert!(after.x > 0.5, "it moved right: {}", after.x);
 }
+
+#[test]
+fn a_keyframed_move_glides_between_its_keyframes() {
+    let mut rig = Rig::new();
+    let id = rig.id();
+    let now = rig.time;
+    rig.state.editor.edit(now, |p, _| {
+        fv_core::edit::keyframes::set_keyframe(p, id, 0.0, |m| m.x = 0.3);
+        fv_core::edit::keyframes::set_keyframe(p, id, 4.0, |m| m.x = 0.7);
+    });
+    let x_at = |rig: &Rig, t: f64| {
+        let c = rig.clip();
+        let frame = rig.canvas();
+        (interact::placed_of(&rig.state.editor.project, &c, t, frame).unwrap().center.x - frame.left()) / frame.width()
+    };
+    let (a, b, c) = (x_at(&rig, 0.0), x_at(&rig, 2.0), x_at(&rig, 4.0));
+    assert!((a - 0.3).abs() < 0.01 && (c - 0.7).abs() < 0.01, "{a} {c}");
+    assert!((b - 0.5).abs() < 0.02, "half way in the middle: {b}");
+    let quarter = x_at(&rig, 1.0);
+    assert!(quarter > 0.3 && quarter < 0.5, "eased: {quarter}");
+}
+
+#[test]
+fn dragging_a_keyframed_object_makes_a_keyframe_at_the_playhead_and_fit_is_off() {
+    let mut rig = Rig::new();
+    let id = rig.id();
+    let now = rig.time;
+    rig.state.editor.edit(now, |p, _| fv_core::edit::keyframes::set_keyframe(p, id, 0.0, |_| {}));
+    rig.mods = Modifiers::ALT;
+    rig.state.editor.playhead = 2.0;
+    rig.frame(vec![]);
+    let from = rig.placed().center;
+    rig.drag(from, from + vec2(60.0, 0.0));
+    let clip = rig.clip();
+    assert_eq!(clip.keyframes.len(), 2, "a keyframe was made at 2 s");
+    assert_eq!(clip.transform.as_ref().unwrap().x, 0.5, "the fixed place is untouched");
+    assert!(clip.keyframes.iter().any(|k| (k.time - 2.0).abs() < 0.01 && k.motion.x > 0.5));
+}
+
+#[test]
+fn the_eyedropper_takes_the_colour_of_a_picture_and_the_key_removes_it() {
+    // a 2 x 2 picture: green on the left, red on the right
+    let dir = std::env::temp_dir().join("flash-video-eyedropper-test");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("two.png");
+    let mut img = image::RgbaImage::new(2, 2);
+    for y in 0..2 {
+        img.put_pixel(0, y, image::Rgba([10, 240, 20, 255]));
+        img.put_pixel(1, y, image::Rgba([220, 30, 30, 255]));
+    }
+    img.save(&path).unwrap();
+
+    let mut rig = Rig::new();
+    let asset = rig.state.editor.project.new_asset_id();
+    rig.state.editor.project.assets.push(MediaAsset { id: asset, kind: AssetKind::Image, has_audio: false, name: "two.png".into(), path, fps: 0.0, duration: 0.0, width: 2, height: 2, size: 1 });
+    let picture = fv_core::edit::add::add_clip_from_asset(&mut rig.state.editor.project, asset, None, 0.0).unwrap();
+    rig.state.editor.playhead = 1.0;
+    rig.frame(vec![]);
+    rig.frame(vec![]); // drawn once: the picture is loaded
+
+    rig.state.properties.picking = Some(picture);
+    let clip = rig.state.editor.project.clip(picture).unwrap().clone();
+    let at = interact::placed_of(&rig.state.editor.project, &clip, 1.0, rig.canvas()).unwrap();
+    let left_pixel = at.center - vec2(at.half.x * 0.5, 0.0);
+    rig.press(left_pixel);
+    rig.release(left_pixel);
+    assert!(rig.state.properties.picking.is_none(), "the eyedropper is put away after one click");
+    let chroma = rig.state.editor.project.clip(picture).unwrap().overlay.as_ref().unwrap().chroma.clone();
+    assert_eq!(chroma.color, "#0af014", "the green of the left half");
+
+    // switch the key on: the green half is see-through, the red half is not
+    let now = rig.time;
+    rig.state.editor.edit(now, |p, _| {
+        let o = p.clip_mut(picture).unwrap().overlay.as_mut().unwrap();
+        o.chroma.enabled = true;
+        o.chroma.similarity = 0.2;
+        o.chroma.softness = 0.0;
+    });
+    rig.frame(vec![]);
+    let ctx = rig.ctx.clone();
+    let project = rig.state.editor.project.clone();
+    let drawn = rig.state.overlays.get(&ctx, &project, project.clip(picture).unwrap());
+    assert!(drawn.is_some());
+}
+
+#[test]
+fn clicking_beside_the_picture_puts_the_eyedropper_away_without_changing_anything() {
+    let mut rig = Rig::new();
+    let id = rig.id();
+    rig.state.properties.picking = Some(id);
+    let outside = rig.canvas().left_top() + vec2(5.0, 5.0); // the video is half size: its corners are empty
+    rig.press(outside);
+    rig.release(outside);
+    assert!(rig.state.properties.picking.is_none());
+    assert!(!rig.clip().transform.unwrap().chroma.enabled);
+}

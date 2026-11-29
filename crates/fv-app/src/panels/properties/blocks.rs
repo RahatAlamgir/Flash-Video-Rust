@@ -7,25 +7,32 @@ use crate::state::AppState;
 use eframe::egui::{TextureHandle, Ui};
 use fv_core::ids::ClipId;
 use fv_core::model::clip::{Clip, ClipKind};
-use fv_core::model::look::{AnimationKind, Crop};
+use fv_core::edit::keyframes::clear_keyframes;
+use fv_core::model::look::{AnimationKind, ChromaKey, Crop, EnhanceSettings};
 use fv_core::model::style::ShapeKind;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BlockId {
+    Keyframes,
     Appearance,
+    Background,
     Crop,
+    Enhance,
     Effects,
     Transitions,
 }
 
-/// In the order they appear in the panel.
-const ORDER: [BlockId; 4] = [BlockId::Appearance, BlockId::Crop, BlockId::Effects, BlockId::Transitions];
+/// In the order they appear in the panel (keyframes first: they change everything below over time).
+const ORDER: [BlockId; 7] = [BlockId::Keyframes, BlockId::Appearance, BlockId::Background, BlockId::Crop, BlockId::Enhance, BlockId::Effects, BlockId::Transitions];
 
 pub fn label(clip: &Clip, id: BlockId) -> &'static str {
     match id {
+        BlockId::Keyframes => "Keyframes",
         BlockId::Appearance => "Appearance",
+        BlockId::Background => "Remove background",
         BlockId::Crop => "Crop",
+        BlockId::Enhance => "Enhance",
         BlockId::Effects => "Shadow and glow",
         BlockId::Transitions if clip.kind == ClipKind::Video => "Transitions",
         BlockId::Transitions => "Animation",
@@ -35,24 +42,37 @@ pub fn label(clip: &Clip, id: BlockId) -> &'static str {
 /// Which blocks make sense for this kind of clip.
 pub fn blocks_for(clip: &Clip) -> Vec<BlockId> {
     if clip.kind == ClipKind::Audio {
-        return Vec::new();
+        return vec![BlockId::Keyframes];
     }
     let picture = matches!(clip.kind, ClipKind::Image | ClipKind::Video);
-    ORDER.into_iter().filter(|id| *id != BlockId::Crop || picture).collect()
+    ORDER
+        .into_iter()
+        .filter(|id| match id {
+            BlockId::Background | BlockId::Crop => picture,
+            BlockId::Enhance => clip.kind == ClipKind::Video,
+            _ => true,
+        })
+        .collect()
 }
 
 /// Has the user already changed something in this block?
 pub fn in_use(clip: &Clip, id: BlockId) -> bool {
-    let Some((opacity, rotation, crop, effects, animation)) = (match (&clip.transform, &clip.overlay) {
-        (Some(t), _) if clip.kind == ClipKind::Video => Some((t.opacity, t.rotation, t.crop, &t.effects, &t.animation)),
-        (_, Some(o)) => Some((o.opacity, o.rotation, o.crop, &o.effects, &o.animation)),
+    if id == BlockId::Keyframes {
+        return !clip.keyframes.is_empty();
+    }
+    let Some((opacity, rotation, crop, effects, animation, chroma)) = (match (&clip.transform, &clip.overlay) {
+        (Some(t), _) if clip.kind == ClipKind::Video => Some((t.opacity, t.rotation, t.crop, &t.effects, &t.animation, &t.chroma)),
+        (_, Some(o)) => Some((o.opacity, o.rotation, o.crop, &o.effects, &o.animation, &o.chroma)),
         _ => None,
     }) else {
         return false;
     };
     match id {
+        BlockId::Keyframes => false,
         BlockId::Appearance => opacity != 1.0 || rotation != 0.0,
+        BlockId::Background => chroma.enabled,
         BlockId::Crop => crop != Crop::default(),
+        BlockId::Enhance => clip.transform.as_ref().is_some_and(|t| t.enhance != EnhanceSettings::default()),
         BlockId::Effects => effects.shadow || effects.glow,
         BlockId::Transitions => animation.in_kind != AnimationKind::None || animation.out_kind != AnimationKind::None,
     }
@@ -63,6 +83,8 @@ pub fn in_use(clip: &Clip, id: BlockId) -> bool {
 pub struct PropertiesView {
     /// The blocks the user added, per clip.
     added: HashMap<ClipId, HashSet<BlockId>>,
+    /// The clip whose "Remove background" colour is being picked from the preview with the eyedropper.
+    pub picking: Option<ClipId>,
     /// Small pictures of each shape for the picker.
     pub shape_icons: HashMap<ShapeKind, TextureHandle>,
 }
@@ -135,7 +157,15 @@ pub fn apply(state: &mut AppState, now: f64, choice: BlockChoice) {
         }
         BlockChoice::Remove(id, block) => {
             state.editor.edit(now, |p, _| {
+                if block == BlockId::Keyframes {
+                    clear_keyframes(p, id);
+                }
+                if block == BlockId::Enhance {
+                    super::look::update_enhance(p, id, |e| *e = EnhanceSettings::default());
+                }
                 update_look(p, id, |l| match block {
+                    BlockId::Keyframes | BlockId::Enhance => {}
+                    BlockId::Background => *l.chroma = ChromaKey::default(),
                     BlockId::Appearance => {
                         *l.opacity = 1.0;
                         *l.rotation = 0.0;
@@ -188,7 +218,7 @@ mod tests {
         let (p, video) = clip_of("video");
         assert!(blocks_for(p.clip(video).unwrap()).contains(&BlockId::Crop));
         let (p, sound) = clip_of("sound");
-        assert!(blocks_for(p.clip(sound).unwrap()).is_empty());
+        assert_eq!(blocks_for(p.clip(sound).unwrap()), vec![BlockId::Keyframes], "a sound can only have its volume keyframed");
     }
 
     #[test]
@@ -209,7 +239,7 @@ mod tests {
     #[test]
     fn shapes_and_text_show_their_own_settings_always_so_blocks_are_only_the_optional_ones() {
         let (p, id) = clip_of("shape");
-        assert_eq!(blocks_for(p.clip(id).unwrap()), vec![BlockId::Appearance, BlockId::Effects, BlockId::Transitions]);
+        assert_eq!(blocks_for(p.clip(id).unwrap()), vec![BlockId::Keyframes, BlockId::Appearance, BlockId::Effects, BlockId::Transitions]);
         assert_eq!(label(p.clip(id).unwrap(), BlockId::Transitions), "Animation");
         let (p, v) = clip_of("video");
         assert_eq!(label(p.clip(v).unwrap(), BlockId::Transitions), "Transitions");

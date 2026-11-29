@@ -4,6 +4,7 @@
 mod color;
 mod effects;
 mod fonts;
+mod grade;
 mod image;
 mod metrics;
 mod shapes;
@@ -11,6 +12,7 @@ mod text;
 
 pub use color::parse_hex;
 pub use effects::padding;
+pub use grade::{Grade, KeyColor, apply_grade, key_straight};
 pub use image::render_image;
 pub use metrics::RenderMetrics;
 pub use shapes::render_shape;

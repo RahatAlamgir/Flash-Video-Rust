@@ -39,6 +39,7 @@ crates/
 - Phase 4 (timeline): ruler, tracks, clips with film strip / waveform, drag / trim / snap, drag media from the library, wheel zoom, right-click menus, S / Delete / Ctrl+Z / Ctrl+Y. Window not yet checked by eye.
 - Phase 5 (preview editing): zoom and pan the canvas, select / move / resize / turn objects, resize the canvas (edge handles and the Canvas menu), right-click align / fit / fill. Not yet checked by eye.
 - Phase 6 (properties, text, shapes): `fv-render` draws text, shapes, pictures with shadow and glow; Properties panel with optional blocks; Text / Shape / Picture buttons. Not yet checked by eye.
+- Phase 7 (keyframes, remove background, enhance): Keyframes block and K key, green-screen key with eyedropper, brightness / contrast / colour in the preview. Not yet checked by eye.
 
 Tests that run the real FFmpeg need it on this PC. Point at a folder with `ffmpeg.exe` and `ffprobe.exe`:
 

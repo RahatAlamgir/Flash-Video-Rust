@@ -52,6 +52,12 @@ pub fn handle_shortcuts(ctx: &Context, state: &mut AppState) {
     } else if ctrl(Key::Z, false) {
         actions::undo(state, now);
     }
+    if pressed(Key::Escape) {
+        state.properties.picking = None;
+    }
+    if pressed(Key::K) {
+        actions::toggle_keyframe(state, now);
+    }
     if pressed(Key::S) {
         actions::split(state, now);
     }

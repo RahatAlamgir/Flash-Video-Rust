@@ -6,7 +6,7 @@ use fv_core::ids::{AssetId, ClipId};
 use fv_core::model::clip::{Clip, ClipKind};
 use fv_core::model::project::Project;
 use fv_media::thumbnail::{Rgba, picture_pixels};
-use fv_render::{Bitmap, render_image, render_shape, render_text};
+use fv_render::{Bitmap, KeyColor, key_straight, render_image, render_shape, render_text};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -56,7 +56,7 @@ impl OverlayCache {
         let key = match clip.kind {
             ClipKind::Text => hash_of(&[format!("{:?}", (&o.text, o.width, &o.effects)), format!("{rw}x{rh}")]),
             ClipKind::Shape => hash_of(&[format!("{:?}", (&o.shape, o.width, o.aspect, &o.effects)), format!("{rw}x{rh}")]),
-            ClipKind::Image => hash_of(&[format!("{:?}", (clip.asset_id, o.width, o.aspect, &o.effects)), format!("{rw}x{rh}")]),
+            ClipKind::Image => hash_of(&[format!("{:?}", (clip.asset_id, o.width, o.aspect, &o.effects, &o.chroma)), format!("{rw}x{rh}")]),
             _ => return None,
         };
         if self.items.get(&clip.id).is_none_or(|i| i.key != key) {
@@ -68,13 +68,26 @@ impl OverlayCache {
                     let picture = self.pictures.entry(asset.id).or_insert_with(|| picture_pixels(&asset.path, PICTURE_MAX.0, PICTURE_MAX.1).ok());
                     let picture = picture.as_ref()?;
                     // the crop is applied when the picture is put on screen (it can change with keyframes)
-                    render_image(&picture.data, picture.width, picture.height, o.width, o.aspect, rw, rh, &Default::default(), fx)?
+                    let mut pixels = picture.data.clone();
+                    if o.chroma.enabled {
+                        key_straight(&mut pixels, &KeyColor::new(&o.chroma.color, o.chroma.similarity, o.chroma.softness));
+                    }
+                    render_image(&pixels, picture.width, picture.height, o.width, o.aspect, rw, rh, &Default::default(), fx)?
                 }
             };
             let texture = texture_of(ctx, clip.id, &bitmap)?;
             self.items.insert(clip.id, Item { key, texture, pad: bitmap.pad / rw });
         }
         self.items.get(&clip.id).map(|i| Drawn { texture: &i.texture, pad: i.pad })
+    }
+
+    /// The colour of a picture file at (`u`, `v`), each 0 to 1 across it: for the eyedropper.
+    pub fn sample(&self, asset: AssetId, u: f32, v: f32) -> Option<[u8; 3]> {
+        let p = self.pictures.get(&asset)?.as_ref()?;
+        let x = ((u * p.width as f32) as i64).clamp(0, i64::from(p.width) - 1) as usize;
+        let y = ((v * p.height as f32) as i64).clamp(0, i64::from(p.height) - 1) as usize;
+        let i = (y * p.width as usize + x) * 4;
+        p.data.get(i..i + 3).map(|c| [c[0], c[1], c[2]])
     }
 
     /// Forget clips and files that are gone.

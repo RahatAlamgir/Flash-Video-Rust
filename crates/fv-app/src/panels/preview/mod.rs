@@ -34,6 +34,9 @@ fn canvas_area(ui: &mut Ui, state: &mut AppState) {
     let response = ui.allocate_rect(area, Sense::click_and_drag());
 
     state.overlays.forget_missing(&state.editor.project);
+    if state.properties.picking.is_some() && response.hovered() {
+        ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+    }
     let size = state.editor.project.canvas_size();
     let aspect = size.width as f32 / size.height.max(1) as f32;
     let place = |state: &mut AppState| {

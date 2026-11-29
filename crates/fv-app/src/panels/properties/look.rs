@@ -6,7 +6,7 @@ use fv_core::edit::keyframes::change_at_playhead;
 use fv_core::edit::update::{update_overlay, update_video_transform};
 use fv_core::ids::ClipId;
 use fv_core::model::clip::{Clip, ClipKind};
-use fv_core::model::look::{AnimationSettings, Crop};
+use fv_core::model::look::{AnimationSettings, ChromaKey, Crop, EnhanceSettings};
 use fv_core::model::project::Project;
 use fv_core::model::style::EffectsStyle;
 
@@ -17,14 +17,15 @@ pub struct LookMut<'a> {
     pub crop: &'a mut Crop,
     pub effects: &'a mut EffectsStyle,
     pub animation: &'a mut AnimationSettings,
+    pub chroma: &'a mut ChromaKey,
 }
 
 pub fn update_look(p: &mut Project, id: ClipId, change: impl FnOnce(LookMut)) {
     let is_video = p.clip(id).is_some_and(|c| c.kind == ClipKind::Video);
     if is_video {
-        update_video_transform(p, id, |t| change(LookMut { opacity: &mut t.opacity, rotation: &mut t.rotation, crop: &mut t.crop, effects: &mut t.effects, animation: &mut t.animation }));
+        update_video_transform(p, id, |t| change(LookMut { opacity: &mut t.opacity, rotation: &mut t.rotation, crop: &mut t.crop, effects: &mut t.effects, animation: &mut t.animation, chroma: &mut t.chroma }));
     } else {
-        update_overlay(p, id, |o| change(LookMut { opacity: &mut o.opacity, rotation: &mut o.rotation, crop: &mut o.crop, effects: &mut o.effects, animation: &mut o.animation }));
+        update_overlay(p, id, |o| change(LookMut { opacity: &mut o.opacity, rotation: &mut o.rotation, crop: &mut o.crop, effects: &mut o.effects, animation: &mut o.animation, chroma: &mut o.chroma }));
     }
 }
 
@@ -84,6 +85,37 @@ pub fn reset_crop(p: &mut Project, id: ClipId, playhead: f64) {
 pub fn set_shadow_strength(p: &mut Project, id: ClipId, playhead: f64, value: f64) {
     if !change_at_playhead(p, id, playhead, |m| m.shadow_opacity = value) {
         update_look(p, id, |l| l.effects.shadow_opacity = value);
+    }
+}
+
+/// Change a video's clean-up settings (the fixed ones).
+pub fn update_enhance(p: &mut Project, id: ClipId, change: impl FnOnce(&mut EnhanceSettings)) {
+    update_video_transform(p, id, |t| change(&mut t.enhance));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnhanceValue {
+    Sharpen,
+    Brightness,
+    Contrast,
+    Saturation,
+}
+
+/// These four can change over time: with keyframes they are set at the playhead.
+pub fn set_enhance_value(p: &mut Project, id: ClipId, playhead: f64, which: EnhanceValue, v: f64) {
+    let keyed = change_at_playhead(p, id, playhead, |m| match which {
+        EnhanceValue::Sharpen => m.sharpen = v,
+        EnhanceValue::Brightness => m.brightness = v,
+        EnhanceValue::Contrast => m.contrast = v,
+        EnhanceValue::Saturation => m.saturation = v,
+    });
+    if !keyed {
+        update_enhance(p, id, |e| match which {
+            EnhanceValue::Sharpen => e.sharpen = v,
+            EnhanceValue::Brightness => e.brightness = v,
+            EnhanceValue::Contrast => e.contrast = v,
+            EnhanceValue::Saturation => e.saturation = v,
+        });
     }
 }
 
@@ -151,5 +183,33 @@ mod tests {
         set_glow_strength(&mut p, v, 0.0, 0.3);
         let fx = look_of(p.clip(v).unwrap()).unwrap().effects;
         assert_eq!((fx.shadow_opacity, fx.glow_opacity), (0.2, 0.3));
+    }
+}
+
+#[cfg(test)]
+mod enhance_tests {
+    use super::*;
+    use fv_core::edit::add::{Placement, add_clip_from_asset};
+    use fv_core::edit::keyframes::toggle_keyframe_at_playhead;
+    use fv_core::model::asset::{AssetKind, MediaAsset};
+
+    #[test]
+    fn enhance_values_are_fixed_without_keyframes_and_keyed_with_them() {
+        let mut p = Project::default();
+        let a = p.new_asset_id();
+        p.assets.push(MediaAsset { id: a, kind: AssetKind::Video, has_audio: false, name: "v".into(), path: "C:/v".into(), fps: 25.0, duration: 10.0, width: 1280, height: 720, size: 1 });
+        let c = add_clip_from_asset(&mut p, a, Some(Placement { track: 0, start: 0.0, snap: 0.0 }), 0.0).unwrap();
+        set_enhance_value(&mut p, c, 1.0, EnhanceValue::Brightness, 0.3);
+        assert_eq!(p.clip(c).unwrap().transform.as_ref().unwrap().enhance.brightness, 0.3);
+        toggle_keyframe_at_playhead(&mut p, c, 2.0);
+        set_enhance_value(&mut p, c, 6.0, EnhanceValue::Contrast, 1.4);
+        let clip = p.clip(c).unwrap();
+        assert_eq!(clip.transform.as_ref().unwrap().enhance.contrast, 1.0, "fixed value untouched");
+        assert!(clip.keyframes.iter().any(|k| (k.time - 6.0).abs() < 0.01 && k.motion.contrast == 1.4));
+        update_look(&mut p, c, |l| {
+            l.chroma.enabled = true;
+            l.chroma.color = "#00ff00".into();
+        });
+        assert!(p.clip(c).unwrap().transform.as_ref().unwrap().chroma.enabled);
     }
 }

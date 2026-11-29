@@ -53,8 +53,9 @@ fn entries(ui: &mut Ui, state: &AppState, id: ClipId, choice: &mut Option<Choice
     pick(ui, choice, "Align middle", Choice::Align(AlignTo::Middle));
     pick(ui, choice, "Align bottom", Choice::Align(AlignTo::Bottom));
     ui.separator();
-    pick(ui, choice, "Fit to canvas", Choice::Fit);
-    pick(ui, choice, "Fill canvas", Choice::Fill);
+    let keyed = state.editor.project.clip(id).is_some_and(|c| !c.keyframes.is_empty());
+    ui.add_enabled_ui(!keyed, |ui| pick(ui, choice, "Fit to canvas", Choice::Fit));
+    ui.add_enabled_ui(!keyed, |ui| pick(ui, choice, "Fill canvas", Choice::Fill));
     pick(ui, choice, "Reset position", Choice::Reset);
     if let Some(c) = blocks::menu_entries(ui, state, id) {
         *choice = Some(Choice::Block(c));

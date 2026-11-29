@@ -99,7 +99,7 @@ pub fn handle(ctx: &Context, state: &mut AppState, area: Rect, frame: Rect, resp
         && response.hovered()
         && let Some(pos) = pointer
     {
-        press(state, frame, pos, middle_pressed || mods.ctrl);
+        press(state, frame, pos, middle_pressed || mods.ctrl, now);
     } else if (down || middle_down) && let Some(pos) = pointer {
         dragging(state, frame, pos, mods);
     }
@@ -108,7 +108,11 @@ pub fn handle(ctx: &Context, state: &mut AppState, area: Rect, frame: Rect, resp
     }
 }
 
-fn press(state: &mut AppState, frame: Rect, pos: Pos2, pan: bool) {
+fn press(state: &mut AppState, frame: Rect, pos: Pos2, pan: bool, now: f64) {
+    if let Some(id) = state.properties.picking.take() {
+        pick_color(state, frame, pos, id, now);
+        return;
+    }
     if pan {
         state.preview.drag = Drag::Pan { origin: pos, pan_at_start: state.preview.pan };
         return;
@@ -144,6 +148,25 @@ fn press(state: &mut AppState, frame: Rect, pos: Pos2, pan: bool) {
     } else {
         // the dark background moves the view
         state.preview.drag = Drag::Pan { origin: pos, pan_at_start: state.preview.pan };
+    }
+}
+
+/// The eyedropper: take the colour under the mouse from the picture of the clip being edited.
+fn pick_color(state: &mut AppState, frame: Rect, pos: Pos2, id: ClipId, now: f64) {
+    let playhead = state.editor.playhead;
+    let Some(clip) = state.editor.project.clip(id).cloned() else { return };
+    let Some(at) = placed_of(&state.editor.project, &clip, playhead, frame) else { return };
+    let local = at.to_local(pos);
+    let (u, v) = ((local.x + at.half.x) / (at.half.x * 2.0), (local.y + at.half.y) / (at.half.y * 2.0));
+    if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) {
+        return; // clicked beside the picture: the eyedropper is put away
+    }
+    let rgb = match clip.kind {
+        ClipKind::Video => state.playback.sample_layer(id, u, v),
+        _ => clip.asset_id.and_then(|a| state.overlays.sample(a, u, v)),
+    };
+    if let Some([r, g, b]) = rgb {
+        crate::panels::properties::set_chroma_color(state, now, id, format!("#{r:02x}{g:02x}{b:02x}"));
     }
 }
 

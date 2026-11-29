@@ -41,10 +41,13 @@ pub fn show(ui: &mut Ui, state: &mut AppState) {
             let shown = properties.shown(clip);
             let hint = properties.has_hidden(clip);
             let mut env = Env::new(editor, now);
-            clip_blocks(&mut env, ui, &ctx, properties, clip, asset.as_ref(), &shown, hint);
+            let seek = clip_blocks(&mut env, ui, &ctx, properties, clip, asset.as_ref(), &shown, hint);
             changed = env.changed;
             if changed {
                 playback.project_changed(editor);
+            }
+            if let Some(t) = seek {
+                playback.seek(editor, t);
             }
         }
         (None, Some(asset)) => {
@@ -112,7 +115,8 @@ fn kind_label(clip: &Clip) -> &'static str {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &mut PropertiesView, clip: &Clip, asset: Option<&MediaAsset>, shown: &[BlockId], hint: bool) {
+fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &mut PropertiesView, clip: &Clip, asset: Option<&MediaAsset>, shown: &[BlockId], hint: bool) -> Option<f64> {
+    let mut seek = None;
     let name = match clip.kind {
         ClipKind::Text | ClipKind::Shape => kind_label(clip).to_owned(),
         _ => asset.map_or_else(|| kind_label(clip).to_owned(), |a| a.name.clone()),
@@ -130,6 +134,9 @@ fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &
     }
     for block in shown {
         match block {
+            BlockId::Keyframes => seek = sections::keyframes(env, ui, clip).or(seek),
+            BlockId::Background => sections::background(env, ui, clip, &mut props.picking),
+            BlockId::Enhance => sections::enhance(env, ui, clip),
             BlockId::Appearance => sections::appearance(env, ui, clip),
             BlockId::Crop => sections::crop(env, ui, clip),
             BlockId::Effects => sections::effects(env, ui, clip),
@@ -140,4 +147,11 @@ fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &
     if let Some(asset) = asset {
         sections::source(ui, asset);
     }
+    seek
+}
+
+/// Set the colour that "Remove background" takes away (from the eyedropper).
+pub fn set_chroma_color(state: &mut AppState, now: f64, id: fv_core::ids::ClipId, hex: String) {
+    state.editor.edit(now, |p, _| look::update_look(p, id, |l| l.chroma.color = hex));
+    state.playback.project_changed(&mut state.editor);
 }

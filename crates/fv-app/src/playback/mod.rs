@@ -6,6 +6,7 @@
 
 mod audio_out;
 mod clock;
+mod grade;
 mod layers;
 mod mixer;
 mod plan;
@@ -212,6 +213,7 @@ impl Playback {
             let Some(asset) = clip.asset_id.and_then(|a| project.asset(a)) else { continue };
             let layer = self.layers.entry(*id).or_insert_with(|| Layer::new(*id, *track, asset));
             layer.track = *track;
+            layer.set_grade(ctx, grade::grade_of(clip, (t - clip.start).clamp(0.0, clip.duration())));
             if clip.contains(t) {
                 self.visible.push(*id);
             }
@@ -242,7 +244,7 @@ impl Playback {
             self.stats.still_ms = done.millis;
             if let Ok(frame) = done.result {
                 let image = self.cache.insert(layer.asset, done.key, frame.image);
-                layer.show(ctx, &image);
+                layer.show(ctx, image);
             }
         }
     }
@@ -286,6 +288,11 @@ impl Playback {
         self.visible.iter().filter_map(|id| self.layers.get(id)).filter_map(|l| l.texture.as_ref())
     }
 
+    /// The colour of a clip's picture as decoded at (`u`, `v`) (each 0 to 1 across it): for the eyedropper.
+    pub fn sample_layer(&self, clip: fv_core::ids::ClipId, u: f32, v: f32) -> Option<[u8; 3]> {
+        self.layers.get(&clip)?.sample(u, v)
+    }
+
     /// The picture of one clip on screen now, if it has one.
     pub fn layer_texture(&self, clip: fv_core::ids::ClipId) -> Option<&eframe::egui::TextureHandle> {
         if !self.visible.contains(&clip) {
@@ -306,7 +313,7 @@ fn scrub(layer: &mut Layer, key: i64, clip: &Clip, stills: &StillWorker, cache: 
         return;
     }
     if let Some(image) = cache.get(layer.asset, key) {
-        layer.show(ctx, &image);
+        layer.show(ctx, image);
         layer.shown_key = Some(key);
         layer.requested = None;
         return;

@@ -70,3 +70,9 @@ pub fn can_remove_top_track(state: &AppState) -> bool {
     let p = &state.editor.project;
     p.track_count > 1 && !p.clips.iter().any(|c| c.track == p.track_count - 1)
 }
+
+/// K: add a keyframe to the selected clip at the playhead, or remove the one that is there.
+pub fn toggle_keyframe(state: &mut AppState, now: f64) {
+    let Some(id) = state.editor.selected_clip else { return };
+    state.editor.edit(now, |p, playhead| fv_core::edit::keyframes::toggle_keyframe_at_playhead(p, id, playhead));
+}

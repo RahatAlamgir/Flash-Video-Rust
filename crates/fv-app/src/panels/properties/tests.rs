@@ -169,3 +169,42 @@ fn text_and_shape_clips_are_added_selected_and_each_gets_its_own_track() {
         "the second one goes on its own track"
     );
 }
+
+#[test]
+fn keyframes_can_be_added_removed_and_cleared_from_the_block_and_the_k_key() {
+    let mut rig = Rig::new();
+    let clip = rig.video();
+    rig.state.editor.select_clip(Some(clip));
+    rig.state.editor.playhead = 2.0;
+    crate::actions::toggle_keyframe(&mut rig.state, 1.0);
+    assert_eq!(rig.state.editor.project.clip(clip).unwrap().keyframes.len(), 1);
+    assert!(rig.state.properties.shown(rig.state.editor.project.clip(clip).unwrap()).contains(&BlockId::Keyframes), "a block in use is shown");
+    rig.frame(vec![]);
+    rig.frame(vec![]);
+    crate::actions::toggle_keyframe(&mut rig.state, 5.0);
+    assert!(rig.state.editor.project.clip(clip).unwrap().keyframes.is_empty(), "K again removes it");
+
+    crate::actions::toggle_keyframe(&mut rig.state, 9.0);
+    apply(&mut rig.state, 20.0, BlockChoice::Remove(clip, BlockId::Keyframes));
+    assert!(rig.state.editor.project.clip(clip).unwrap().keyframes.is_empty(), "Remove property clears them all");
+}
+
+#[test]
+fn background_and_enhance_blocks_can_be_added_changed_and_removed() {
+    let mut rig = Rig::new();
+    let clip = rig.video();
+    rig.state.editor.select_clip(Some(clip));
+    apply(&mut rig.state, 0.0, BlockChoice::Add(clip, BlockId::Background));
+    apply(&mut rig.state, 0.0, BlockChoice::Add(clip, BlockId::Enhance));
+    rig.frame(vec![]);
+    rig.frame(vec![]);
+    look::update_look(&mut rig.state.editor.project, clip, |l| l.chroma.enabled = true);
+    look::set_enhance_value(&mut rig.state.editor.project, clip, 0.0, look::EnhanceValue::Saturation, 1.5);
+    assert!(blocks::in_use(rig.state.editor.project.clip(clip).unwrap(), BlockId::Background));
+    assert!(blocks::in_use(rig.state.editor.project.clip(clip).unwrap(), BlockId::Enhance));
+    apply(&mut rig.state, 10.0, BlockChoice::Remove(clip, BlockId::Background));
+    apply(&mut rig.state, 20.0, BlockChoice::Remove(clip, BlockId::Enhance));
+    let t = rig.state.editor.project.clip(clip).unwrap().transform.clone().unwrap();
+    assert!(!t.chroma.enabled);
+    assert_eq!(t.enhance, Default::default());
+}
