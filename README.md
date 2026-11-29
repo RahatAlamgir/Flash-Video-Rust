@@ -1,7 +1,38 @@
-# Flash Video (Rust + egui)
+<p align="center">
+  <img src="assets/app-icon.png" alt="Flash Video icon" width="110">
+</p>
 
-A fast desktop video editor for Windows, rebuilt in pure Rust with egui. The old Tauri version
-(`D:\AiBuild\Flash Video`) was the feature spec. `Doc/PLAN.md` is the plan, `Doc/log.md` the progress with date and time.
+<h1 align="center">Flash Video</h1>
+<hr>
+
+<p align="center">
+  A fast video editor for Windows. Multi-track timeline, text and shapes, keyframes, effects<br>
+  and AI background removal that runs on your own PC, all in one small program.
+</p>
+
+<p align="center">
+  <a href="https://github.com/RahatAlamgir/Flash-Video-Rust/releases/latest/download/Flash.Video.Setup.1.0.0.exe"><img alt="Download for Windows: Flash Video 1.0.0" src="https://img.shields.io/badge/DOWNLOAD%20FOR%20WINDOWS-FLASH%20VIDEO%201.0.0-2563eb?labelColor=555555&style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img alt="latest v1.0.0" src="https://img.shields.io/badge/latest-v1.0.0-0e7fbf?labelColor=555555">
+  <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0e7fbf?labelColor=555555">
+  <img alt="made with Rust" src="https://img.shields.io/badge/made%20with-Rust-e05d2c?labelColor=555555">
+  <img alt="MIT licence, free to use" src="https://img.shields.io/badge/licence-MIT%20(free)-3da639?labelColor=555555">
+</p>
+
+![Flash Video: media library, preview, properties and a multi-track timeline](Doc/images/screenshot.webp)
+
+## Download
+
+[**Click here to download the installer**](https://github.com/RahatAlamgir/Flash-Video-Rust/releases/latest/download/Flash.Video.Setup.1.0.0.exe) (the download starts at once), then run it.
+All versions are on the [releases page](https://github.com/RahatAlamgir/Flash-Video-Rust/releases). FFmpeg is downloaded on first start, with your permission.
+Windows SmartScreen may warn because the installer is not code-signed: choose "More info", then "Run anyway".
+
+## About this project
+
+The old Tauri version (`D:\AiBuild\Flash Video`) was the feature spec. `Doc/PLAN.md` is the plan, `Doc/log.md` the
+progress with date and time, `Doc/changes.md` every fix and change made afterwards.
 
 ## Features
 
@@ -93,3 +124,7 @@ A few playback tests use the real clock and sound card; if the PC is very busy t
 - No manual Save / Open; crash recovery instead.
 - A moved timeline clip stays in place (faded) while an outline shows where it will land; the timeline also scrolls up and down.
 - The film strip is capped at 8000 px (graphics cards limit picture sizes).
+
+## Licence
+
+Free to use, copy, change and share: [MIT licence](LICENSE). Copyright (c) 2026 Rahat Alamgir.

@@ -1,6 +1,7 @@
 [package]
 name = "fv-core"
 version.workspace = true
+license.workspace = true
 edition.workspace = true
 description = "Flash Video project data and editing rules (no UI)"
 

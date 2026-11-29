@@ -1,6 +1,7 @@
 [package]
 name = "fv-cutout"
 version.workspace = true
+license.workspace = true
 edition.workspace = true
 description = "Flash Video AI cut-out: removes the background of a video or picture with an AI model"
 

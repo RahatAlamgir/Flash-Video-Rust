@@ -6,6 +6,23 @@ Everything fixed, changed or updated **after** the 10 build phases is recorded h
 
 ---
 
+## 2026-11-29 | README header like Flash Editor, direct download button
+
+- README top now follows the Flash Editor page: centred icon, title with a line under it, a two-line description, a big two-colour **DOWNLOAD FOR WINDOWS | FLASH VIDEO 1.0.0** button, and small badges (latest v1.0.0, Windows 10 | 11, made with Rust, MIT licence).
+- The button and the "Click here" link go to `.../releases/latest/download/Flash.Video.Setup.1.0.0.exe`: a direct link, so the download starts at once.
+- The link names the file, so it needs updating with each new version (or upload the installer with a fixed name such as `Flash-Video-Setup.exe` and the link never changes).
+- The badges are small pictures loaded from img.shields.io when the page is viewed. Nothing committed or pushed.
+
+---
+
+## 2026-11-29 | README with screenshot, icon, download link, and a free licence
+
+- **README top:** app icon, title, a **Download for Windows** link (the latest GitHub release), your screenshot (`Doc/images/screenshot.webp`), a Download section (installer name, FFmpeg first start, SmartScreen note), and a Licence section at the bottom.
+- **Licence:** new `LICENSE` file, **MIT** (free to use, copy, change and share, including for money; only the copyright line must stay). Copyright line says "2026 Rahat Alamgir". Set `license = "MIT"` in `Cargo.toml` for every crate.
+- Checked: `cargo check` clean. The download link works once the release is published and the README is pushed. Nothing committed or pushed.
+
+---
+
 ## 2026-11-29 | Version 1.0.0
 
 - Version raised from 0.1.0 to **1.0.0** (`Cargo.toml`, the crate links in `fv-app` and `fv-render`, `installer/flash-video.nsi`). The old 0.1.0 installer was removed.
