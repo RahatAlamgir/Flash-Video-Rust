@@ -17,3 +17,4 @@ fv-media = { path = "../fv-media" }
 cpal = "0.18.2"
 fv-render = { version = "0.1.0", path = "../fv-render" }
 fv-export = { version = "0.1.0", path = "../fv-export" }
+fv-cutout = { version = "0.1.0", path = "../fv-cutout" }

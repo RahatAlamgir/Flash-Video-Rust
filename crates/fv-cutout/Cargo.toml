@@ -2,5 +2,12 @@
 name = "fv-cutout"
 version.workspace = true
 edition.workspace = true
+description = "Flash Video AI cut-out: removes the background of a video or picture with an AI model"
 
 [dependencies]
+fv-core = { path = "../fv-core" }
+fv-media = { path = "../fv-media" }
+serde_json = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# Runs the cut-out models. ONNX Runtime itself is not bundled: it is downloaded on demand and loaded from the data folder.
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24", "directml"] }

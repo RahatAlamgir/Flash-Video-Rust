@@ -132,3 +132,31 @@ fn bench() {
     times.sort_by(|a, b| a.total_cmp(b));
     println!("scrubbing (a picture at a new time): median {:.0} ms, slowest {:.0} ms, fastest {:.0} ms", times[10], times[19], times[0]);
 }
+
+/// The AI cut-out's preview is a WebM with a transparency channel: the pictures must come out see-through.
+#[test]
+fn a_see_through_webm_is_decoded_with_its_transparency() {
+    if find_ffmpeg().is_none() {
+        return eprintln!("SKIPPED: no FFmpeg");
+    }
+    let path = temp("alpha.webm");
+    // red picture; the mask is white on the left half and black on the right half
+    make(
+        &[
+            "-f", "lavfi", "-i", "color=c=red:s=64x32:r=25:d=1", "-f", "lavfi", "-i", "color=c=black:s=64x32:r=25:d=1",
+            "-f", "lavfi", "-i", "color=c=white:s=32x32:r=25:d=1",
+            "-filter_complex", "[2:v]pad=64:32:0:0:black,format=gray[m];[0:v]format=rgb24[a];[a][m]alphamerge[o]",
+            "-map", "[o]", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "20", "-deadline", "realtime", "-cpu-used", "8", "-auto-alt-ref", "0", "-t", "1",
+        ],
+        &path,
+    );
+    let request = StreamRequest { path: path.clone(), start: 0.0, fps: 25.0, width: 64, height: 32 };
+    let mut stream = FfmpegSource.open_stream(&request).unwrap();
+    let frame = wait_frame(&mut stream).expect("a picture");
+    let px = |x: usize, y: usize| {
+        let i = (y * 64 + x) * 4;
+        [frame.image.data[i], frame.image.data[i + 1], frame.image.data[i + 2], frame.image.data[i + 3]]
+    };
+    assert!(px(8, 16)[3] > 240 && px(8, 16)[0] > 200, "left half is kept (red): {:?}", px(8, 16));
+    assert!(px(56, 16)[3] < 15, "right half is see-through: {:?}", px(56, 16));
+}

@@ -163,7 +163,7 @@ fn pick_color(state: &mut AppState, frame: Rect, pos: Pos2, id: ClipId, now: f64
     }
     let rgb = match clip.kind {
         ClipKind::Video => state.playback.sample_layer(id, u, v),
-        _ => clip.asset_id.and_then(|a| state.overlays.sample(a, u, v)),
+        _ => super::overlays::picture_path(&state.editor.project, &clip).and_then(|path| state.overlays.sample(&path, u, v)),
     };
     if let Some([r, g, b]) = rgb {
         crate::panels::properties::set_chroma_color(state, now, id, format!("#{r:02x}{g:02x}{b:02x}"));

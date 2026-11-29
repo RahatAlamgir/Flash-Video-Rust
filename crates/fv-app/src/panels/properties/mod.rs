@@ -34,14 +34,16 @@ pub fn show(ui: &mut Ui, state: &mut AppState) {
     }
 
     let mut changed = false;
+    let mut cutout_action = None;
     ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match (&selected_clip, &selected_asset) {
         (Some(clip), _) => {
-            let AppState { editor, properties, playback, .. } = state;
+            let AppState { editor, properties, playback, cutouts, .. } = state;
             let asset = clip.asset_id.and_then(|a| editor.project.asset(a)).cloned();
             let shown = properties.shown(clip);
             let hint = properties.has_hidden(clip);
             let mut env = Env::new(editor, now);
-            let seek = clip_blocks(&mut env, ui, &ctx, properties, clip, asset.as_ref(), &shown, hint);
+            let (seek, asked) = clip_blocks(&mut env, ui, &ctx, properties, cutouts, clip, asset.as_ref(), &shown, hint);
+            cutout_action = asked;
             changed = env.changed;
             if changed {
                 playback.project_changed(editor);
@@ -57,6 +59,26 @@ pub fn show(ui: &mut Ui, state: &mut AppState) {
         (None, None) => empty(ui, state),
     });
     let _ = changed;
+    if let Some(action) = cutout_action {
+        apply_cutout_action(state, &ctx, now, action);
+    }
+}
+
+fn apply_cutout_action(state: &mut AppState, ctx: &eframe::egui::Context, now: f64, action: sections::CutoutAction) {
+    use sections::CutoutAction::*;
+    match action {
+        Choose(id, target) => {
+            state.cutouts.choice.insert(id, target);
+        }
+        Start(id, target) => {
+            if let Err(message) = state.cutouts.start(ctx, &state.editor.project, id, target) {
+                state.toasts.error(message);
+            }
+        }
+        ConfirmDownload => state.cutouts.confirm_download(ctx),
+        Cancel => state.cutouts.cancel(),
+        Remove(id) => crate::cutout::remove(state, now, id),
+    }
 }
 
 fn asset_kind_label(asset: &MediaAsset) -> String {
@@ -115,8 +137,9 @@ fn kind_label(clip: &Clip) -> &'static str {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &mut PropertiesView, clip: &Clip, asset: Option<&MediaAsset>, shown: &[BlockId], hint: bool) -> Option<f64> {
+fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &mut PropertiesView, cutouts: &crate::cutout::CutoutManager, clip: &Clip, asset: Option<&MediaAsset>, shown: &[BlockId], hint: bool) -> (Option<f64>, Option<sections::CutoutAction>) {
     let mut seek = None;
+    let mut action = None;
     let name = match clip.kind {
         ClipKind::Text | ClipKind::Shape => kind_label(clip).to_owned(),
         _ => asset.map_or_else(|| kind_label(clip).to_owned(), |a| a.name.clone()),
@@ -135,7 +158,7 @@ fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &
     for block in shown {
         match block {
             BlockId::Keyframes => seek = sections::keyframes(env, ui, clip).or(seek),
-            BlockId::Background => sections::background(env, ui, clip, &mut props.picking),
+            BlockId::Background => sections::background(env, ui, clip, &mut props.picking, cutouts, &mut action),
             BlockId::Enhance => sections::enhance(env, ui, clip),
             BlockId::Appearance => sections::appearance(env, ui, clip),
             BlockId::Crop => sections::crop(env, ui, clip),
@@ -147,7 +170,7 @@ fn clip_blocks(env: &mut Env, ui: &mut Ui, ctx: &eframe::egui::Context, props: &
     if let Some(asset) = asset {
         sections::source(ui, asset);
     }
-    seek
+    (seek, action)
 }
 
 /// Set the colour that "Remove background" takes away (from the eyedropper).

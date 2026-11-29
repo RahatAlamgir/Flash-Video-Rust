@@ -26,6 +26,7 @@ impl eframe::App for FlashVideoApp {
         input::handle_file_drop(&ctx, state);
         input::handle_shortcuts(&ctx, state);
         state.playback.update(&ctx, &mut state.editor);
+        crate::cutout::update(state, AppState::now(&ctx));
 
         egui::Panel::top("toolbar").exact_size(40.0).show(ui, |ui| panels::toolbar::show(ui, state));
         egui::Panel::bottom("timeline")

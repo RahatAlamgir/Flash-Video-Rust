@@ -1,5 +1,6 @@
 //! Everything the screen shows and edits, in one place.
 
+use crate::cutout::CutoutManager;
 use crate::dialogs::export::ExportDialog;
 use crate::dialogs::ffmpeg_setup::FfmpegDialog;
 use crate::jobs::Jobs;
@@ -29,6 +30,7 @@ pub struct AppState {
     pub overlays: OverlayCache,
     pub properties: PropertiesView,
     pub export_dialog: ExportDialog,
+    pub cutouts: CutoutManager,
 }
 
 impl AppState {
@@ -47,6 +49,7 @@ impl AppState {
             overlays: OverlayCache::default(),
             properties: PropertiesView::default(),
             export_dialog: ExportDialog::default(),
+            cutouts: CutoutManager::default(),
         };
         if find_ffmpeg().is_none() || find_ffprobe().is_none() {
             state.ask_for_ffmpeg();

@@ -2,7 +2,7 @@
 //! effect pictures drawn by `fv-render` (the same code as the preview) and saved as PNG pictures.
 
 use crate::look::{Chroma, Crop, Effects, Look};
-use crate::request::{ExportClip, ExportOverlay, ExportRequest, Keyframe};
+use crate::request::{ExportClip, ExportOverlay, ExportRequest, Keyframe, Matte};
 use fv_core::model::asset::MediaAsset;
 use fv_core::model::clip::{Clip, ClipKind};
 use fv_core::model::look::Crop as CoreCrop;
@@ -146,11 +146,11 @@ fn keyframes_of(clip: &Clip, width: f64, height: f64) -> Vec<Keyframe> {
     result
 }
 
-fn video_look(clip: &Clip, asset: &MediaAsset, height: f64) -> Look {
+fn video_look(clip: &Clip, asset: &MediaAsset, height: f64, cutout: bool) -> Look {
     let Some(t) = clip.transform.as_ref().filter(|_| clip.kind == ClipKind::Video) else { return Look::default() };
     Look {
         chroma: Chroma { enabled: t.chroma.enabled, color: t.chroma.color.clone(), similarity: t.chroma.similarity, softness: t.chroma.softness },
-        cutout: false,
+        cutout,
         rotation: t.rotation,
         crop: crop_of(&t.crop),
         anim_in: animation_name(t.animation.in_kind),
@@ -245,9 +245,11 @@ fn overlays(project: &Project, width: u32, height: u32) -> Result<Vec<ExportOver
             }
             _ => {
                 let Some(asset) = clip.asset_id.and_then(|id| project.asset(id)) else { continue };
+                // With an AI cut-out the picture is the cut-out PNG (a transparent background) instead of the file.
+                let source = clip.active_cutout().map_or_else(|| asset.path.clone(), |c| c.path.clone());
                 // A picture with background removal or effects is drawn here (crop included), like text.
                 if (fx_on && !fx_animated) || o.chroma.enabled {
-                    let picture = picture_pixels(&asset.path, 4096, 4096)?;
+                    let picture = picture_pixels(&source, 4096, 4096)?;
                     let mut pixels = picture.data.clone();
                     if o.chroma.enabled {
                         key_straight(&mut pixels, &KeyColor::new(&o.chroma.color, o.chroma.similarity, o.chroma.softness));
@@ -261,7 +263,7 @@ fn overlays(project: &Project, width: u32, height: u32) -> Result<Vec<ExportOver
                     overlay.kind = "image".into();
                     overlay.width_px = width_px;
                     overlay.height_px = ((o.width * w) / o.aspect.max(0.01)).round().max(1.0) as u32;
-                    overlay.image_path = Some(asset.path.to_string_lossy().into_owned());
+                    overlay.image_path = Some(source.to_string_lossy().into_owned());
                     result.push(overlay);
                 }
             }
@@ -282,6 +284,8 @@ pub fn build_request(project: &Project, settings: &ExportSettings, output_path: 
         }
         let Some(asset) = clip.asset_id.and_then(|id| project.asset(id)) else { continue };
         let t = clip.transform.as_ref();
+        // An AI cut-out is laid over the picture as its transparency (the mask video; it starts where the cut-out did).
+        let cut = if clip.kind == ClipKind::Video { clip.active_cutout() } else { None };
         clips.push(ExportClip {
             path: asset.path.to_string_lossy().into_owned(),
             track: clip.track,
@@ -300,10 +304,10 @@ pub fn build_request(project: &Project, settings: &ExportSettings, output_path: 
             zoom: t.map_or(1.0, |t| t.scale),
             opacity: t.map_or(1.0, |t| t.opacity),
             keyframes: keyframes_of(clip, w, h),
-            look: if clip.kind == ClipKind::Video { video_look(clip, asset, h) } else { Look::default() },
+            look: if clip.kind == ClipKind::Video { video_look(clip, asset, h, cut.is_some()) } else { Look::default() },
             audio_only: clip.kind == ClipKind::Audio,
             mute_audio: clip.kind == ClipKind::Video && clip.audio_detached,
-            matte: None,
+            matte: cut.map(|c| Matte { path: c.path.to_string_lossy().into_owned(), from: c.from.min(clip.in_point) }),
         });
     }
     Ok(ExportRequest {
@@ -427,5 +431,44 @@ mod tests {
     fn an_empty_project_is_refused_with_a_clear_message() {
         let request = build_request(&Project::default(), &ExportSettings::default(), "D:/out.mp4").unwrap();
         assert_eq!(request.validate().unwrap_err(), "There is nothing on the timeline to export.");
+    }
+}
+
+#[cfg(test)]
+mod cutout_tests {
+    use super::*;
+    use fv_core::edit::add::{Placement, add_clip_from_asset};
+    use fv_core::model::asset::AssetKind;
+    use fv_core::model::look::{Cutout, CutoutTarget};
+
+    fn with_cutout() -> (Project, fv_core::ids::ClipId) {
+        let mut p = Project::default();
+        let a = p.new_asset_id();
+        p.assets.push(MediaAsset { id: a, kind: AssetKind::Video, has_audio: false, name: "v".into(), path: "C:/v.mp4".into(), fps: 25.0, duration: 10.0, width: 1280, height: 720, size: 1 });
+        let c = add_clip_from_asset(&mut p, a, Some(Placement { track: 0, start: 0.0, snap: 0.0 }), 0.0).unwrap();
+        p.clip_mut(c).unwrap().in_point = 2.0;
+        p.clip_mut(c).unwrap().out_point = 6.0;
+        p.clip_mut(c).unwrap().transform.as_mut().unwrap().cutout = Some(Cutout { id: 5, target: CutoutTarget::Person, from: 2.02, to: 6.0, path: "D:/data/cutouts/x.mask.mkv".into() });
+        (p, c)
+    }
+
+    #[test]
+    fn a_cutout_becomes_a_mask_laid_over_the_original() {
+        let (p, _) = with_cutout();
+        let request = build_request(&p, &ExportSettings::default(), "D:/out.mp4").unwrap();
+        let clip = &request.clips[0];
+        let matte = clip.matte.as_ref().expect("the mask is used");
+        assert_eq!(matte.path, "D:/data/cutouts/x.mask.mkv");
+        assert!(matte.from <= clip.in_point, "never starts after the clip (that would be refused): {}", matte.from);
+        assert!(clip.look.cutout);
+        request.validate().expect("valid");
+    }
+
+    #[test]
+    fn a_cutout_that_no_longer_covers_the_clip_is_not_used() {
+        let (mut p, c) = with_cutout();
+        p.clip_mut(c).unwrap().out_point = 9.0;
+        let request = build_request(&p, &ExportSettings::default(), "D:/out.mp4").unwrap();
+        assert!(request.clips[0].matte.is_none() && !request.clips[0].look.cutout);
     }
 }

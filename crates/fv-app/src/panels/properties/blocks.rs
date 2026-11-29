@@ -70,7 +70,7 @@ pub fn in_use(clip: &Clip, id: BlockId) -> bool {
     match id {
         BlockId::Keyframes => false,
         BlockId::Appearance => opacity != 1.0 || rotation != 0.0,
-        BlockId::Background => chroma.enabled,
+        BlockId::Background => chroma.enabled || clip.cutout().is_some(),
         BlockId::Crop => crop != Crop::default(),
         BlockId::Enhance => clip.transform.as_ref().is_some_and(|t| t.enhance != EnhanceSettings::default()),
         BlockId::Effects => effects.shadow || effects.glow,
@@ -165,7 +165,10 @@ pub fn apply(state: &mut AppState, now: f64, choice: BlockChoice) {
                 }
                 update_look(p, id, |l| match block {
                     BlockId::Keyframes | BlockId::Enhance => {}
-                    BlockId::Background => *l.chroma = ChromaKey::default(),
+                    BlockId::Background => {
+                        *l.chroma = ChromaKey::default();
+                        *l.cutout = None;
+                    }
                     BlockId::Appearance => {
                         *l.opacity = 1.0;
                         *l.rotation = 0.0;

@@ -12,3 +12,4 @@ fv-render = { path = "../fv-render" }
 
 [dev-dependencies]
 serde_json = "1"
+fv-cutout = { path = "../fv-cutout" }

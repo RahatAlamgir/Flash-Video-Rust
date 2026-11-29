@@ -17,7 +17,12 @@ pub struct FfmpegSource;
 /// FFmpeg arguments that decode `request` into raw RGBA pictures of the requested size at a fixed frame rate.
 pub(super) fn base_command(request: &StreamRequest) -> Result<std::process::Command, String> {
     let mut command = ffmpeg_command()?;
-    command.args(["-v", "error", "-nostdin", "-ss", &format!("{:.4}", request.start.max(0.0)), "-i"]).arg(&request.path);
+    command.args(["-v", "error", "-nostdin", "-ss", &format!("{:.4}", request.start.max(0.0))]);
+    // A see-through preview (the AI cut-out) is VP9 with an alpha channel, which only the libvpx decoder reads.
+    if request.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("webm")) {
+        command.args(["-c:v", "libvpx-vp9"]);
+    }
+    command.arg("-i").arg(&request.path);
     let filter = format!("fps={:.5},scale={}:{}:flags=fast_bilinear", request.fps.max(1.0), request.width, request.height);
     command.args(["-an", "-sn", "-vf", &filter, "-f", "rawvideo", "-pix_fmt", "rgba"]);
     Ok(command)

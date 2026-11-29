@@ -219,3 +219,60 @@ fn an_empty_project_cannot_be_exported() {
     let request = build_request(&Project::default(), &ExportSettings::default(), "D:/none.mp4").unwrap();
     assert!(build_command(&request).is_err());
 }
+
+#[test]
+fn an_ai_cutout_mask_is_laid_over_the_original_in_the_export() {
+    let Some(src) = source("src3.mp4", 3, "640x360") else { return eprintln!("SKIPPED: no FFmpeg") };
+    // a stand-in for what the AI makes: a grey video, white on the left half, black on the right half
+    let mask = work_dir().join("half.mask.mkv");
+    let mut c = ffmpeg_command().unwrap();
+    c.args(["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=white:s=320x360:r=25:d=3"]);
+    c.args(["-filter_complex", "[0:v]pad=640:360:0:0:black,format=gray[o]", "-map", "[o]", "-c:v", "ffv1", "-pix_fmt", "gray"]).arg(&mask);
+    assert!(c.status().unwrap().success());
+
+    let (mut p, clip) = project_with(&src);
+    p.clip_mut(clip).unwrap().transform.as_mut().unwrap().cutout = Some(fv_core::model::look::Cutout { id: 9, target: fv_core::model::look::CutoutTarget::Person, from: 0.0, to: 3.0, path: mask });
+    let out = export(&p, &ExportSettings::default(), "cutout.mp4");
+    let kept = pixel(&out, 1.0, 100, 180);
+    let cut = pixel(&out, 1.0, 540, 180);
+    // the same moment of the original, to know the left side really is untouched
+    let mut c = ffmpeg_command().unwrap();
+    c.args(["-v", "error", "-ss", "1.0", "-i"]).arg(&src).args(["-frames:v", "1", "-vf", "format=rgb24,crop=1:1:100:180", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+    let o = c.output().unwrap().stdout;
+    let plain_frame = [o[0], o[1], o[2]];
+    assert!(near(kept, plain_frame, 16), "the kept half is the original: {kept:?} vs {plain_frame:?}");
+    assert!(near(cut, BLACK, 8), "the cut-out half is see-through, so black here: {cut:?}");
+}
+
+/// The whole chain with the real AI: a red square moves over grey; the product model cuts it out, the export lays the
+/// mask over the original, and the grey background must be gone (black) while the square stays. Needs the AI files
+/// (about 46 MB, downloaded the first time):
+/// `cargo test -p fv-export --test export_real real_ai -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn real_ai_cutout_is_exported_with_the_background_gone() {
+    use fv_core::model::look::{Cutout, CutoutTarget};
+    use std::sync::atomic::AtomicBool;
+    if find_ffmpeg().is_none() {
+        return eprintln!("SKIPPED: no FFmpeg");
+    }
+    let src = work_dir().join("moving.mp4");
+    let mut c = ffmpeg_command().unwrap();
+    c.args(["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x888888:s=640x360:r=25:d=3", "-f", "lavfi", "-i", "color=c=red:s=120x120:r=25:d=3"]);
+    c.args(["-filter_complex", "[0:v][1:v]overlay=x='60+t*120':y=120[o]", "-map", "[o]", "-c:v", "libx264", "-pix_fmt", "yuv420p"]).arg(&src);
+    assert!(c.status().unwrap().success());
+
+    fv_cutout::engine::install(fv_cutout::Target::Product, &AtomicBool::new(false), &|_| {}).expect("the AI files");
+    let request = fv_cutout::job::Request { id: "export-test".into(), path: src.to_string_lossy().into_owned(), from: 0.0, to: 3.0, target: fv_cutout::Target::Product };
+    let done = fv_cutout::job::run(&request, &AtomicBool::new(false), &|_| {}).expect("cut out");
+
+    let (mut p, clip) = project_with(&src);
+    p.clip_mut(clip).unwrap().transform.as_mut().unwrap().cutout = Some(Cutout { id: 1, target: CutoutTarget::Product, from: 0.0, to: 3.0, path: PathBuf::from(&done.mask_path) });
+    let out = export(&p, &ExportSettings::default(), "real-ai.mp4");
+    // at 1 s the square's left edge is at x = 180, so its middle is at (240, 180)
+    let square = pixel(&out, 1.0, 240, 180);
+    let background = pixel(&out, 1.0, 560, 320);
+    println!("square {square:?}, background {background:?}");
+    assert!(square[0] > 180 && square[1] < 80, "the square is kept (red): {square:?}");
+    assert!(near(background, BLACK, 20), "the grey background is cut away (black here): {background:?}");
+}

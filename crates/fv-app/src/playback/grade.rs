@@ -10,7 +10,7 @@ pub fn grade_of(clip: &Clip, local_time: f64) -> Grade {
     let Some(t) = clip.transform.as_ref().filter(|_| clip.kind == ClipKind::Video) else { return Grade::default() };
     let m = motion_at(clip, local_time);
     Grade {
-        key: t.chroma.enabled.then(|| KeyColor::new(&t.chroma.color, t.chroma.similarity, t.chroma.softness)),
+        key: (t.chroma.enabled && clip.active_cutout().is_none()).then(|| KeyColor::new(&t.chroma.color, t.chroma.similarity, t.chroma.softness)),
         brightness: m.brightness as f32,
         contrast: m.contrast as f32,
         saturation: m.saturation as f32,

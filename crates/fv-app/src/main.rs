@@ -4,6 +4,7 @@
 
 mod actions;
 mod app;
+mod cutout;
 mod dialogs;
 mod format;
 mod import;

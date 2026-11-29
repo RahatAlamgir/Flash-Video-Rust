@@ -232,10 +232,10 @@ Port from: `src-tauri/src/commands/export/*`, `src/services/exporter.ts`, `expor
 
 ### Phase 9: AI cut-out
 Port from: `src-tauri/src/commands/cutout/*`, `services/cutout.ts`, `components/cutoutSection.ts`, `cutoutSetup.ts`.
-- [ ] Move `cutout/` into `fv-cutout`, progress through callbacks.
-- [ ] Setup dialog (asks, downloads ONNX Runtime + models into `data/ai`, checksum checked).
-- [ ] Person / Product, "Cut out the background", progress, cancel, "Cut out again" when the clip got longer.
-- [ ] Preview plays the see-through result; the export lays the mask over the original.
+- [x] Move `cutout/` into `fv-cutout`, progress through callbacks.
+- [x] Setup dialog (asks, downloads ONNX Runtime + models into `data/ai`, checksum checked).
+- [x] Person / Product, "Cut out the background", progress, cancel, "Cut out again" when the clip got longer.
+- [x] Preview plays the see-through result; the export lays the mask over the original.
 - **Done when:** a person video and a product picture are cut out and exported correctly.
 
 ### Phase 10: Save / load, polish, installer

@@ -211,7 +211,12 @@ impl Playback {
         for (id, track) in &wanted {
             let Some(clip) = project.clip(*id) else { continue };
             let Some(asset) = clip.asset_id.and_then(|a| project.asset(a)) else { continue };
-            let layer = self.layers.entry(*id).or_insert_with(|| Layer::new(*id, *track, asset));
+            let cutout = clip.active_cutout();
+            // the clip got (or lost) an AI cut-out: start over with the right file
+            if self.layers.get(id).is_some_and(|l| l.cutout_id != cutout.map(|c| c.id)) {
+                self.layers.remove(id);
+            }
+            let layer = self.layers.entry(*id).or_insert_with(|| Layer::new(*id, *track, asset, cutout));
             layer.track = *track;
             layer.set_grade(ctx, grade::grade_of(clip, (t - clip.start).clamp(0.0, clip.duration())));
             if clip.contains(t) {

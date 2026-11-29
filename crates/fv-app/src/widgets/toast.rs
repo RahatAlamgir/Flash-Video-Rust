@@ -27,6 +27,12 @@ impl Toasts {
         self.waiting.push((text.into(), true));
     }
 
+    /// The newest message (for tests).
+    #[cfg(test)]
+    pub fn latest(&self) -> Option<&str> {
+        self.waiting.last().map(|(t, _)| t.as_str()).or_else(|| self.list.last().map(|t| t.text.as_str()))
+    }
+
     /// Draw the messages in the bottom-right corner.
     pub fn show(&mut self, ctx: &Context) {
         let now = ctx.input(|i| i.time);

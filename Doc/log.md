@@ -5,6 +5,26 @@ Every change to the project or the plan is recorded here with date and time.
 
 ---
 
+## 2026-11-29 11:36 | Phase 9 tested with the real AI models
+
+- Downloaded (with permission) ONNX Runtime + DirectML (about 40 MB) and the product model (4.6 MB) into `data/ai`; the person model (15 MB) too. The checksums matched.
+- Product picture (a red square with an orange middle on grey): the square stayed opaque, the grey background became fully transparent (pixels read back from the saved PNG).
+- Product video (3 s, 75 frames): cut out in 4.4 s (about 17 frames a second on this PC); mask + see-through preview made.
+- Person video (the same moving square, so only the pipeline was checked, not how well it cuts out people): 75 frames in 25 s (about 3 frames a second), mask + preview made.
+- Whole chain: the real product model cut the moving square, the export laid the mask over the original, and the exported video has the red square kept and the grey background black (new ignored test `real_ai_cutout_is_exported_with_the_background_gone`).
+- Not tested: real footage of a person (none on this PC), the cut-out buttons and the preview playing the result by eye, and whether the 3 fps person speed is the graphics card or the CPU fallback (it falls back quietly).
+
+## 2026-11-29 11:22 | Phase 9 built (AI cut-out) - the real AI models were NOT run yet
+
+Built:
+- `fv-cutout` (was empty): the old engine moved over without Tauri: downloads ONNX Runtime (DirectML) and the two models (person: Robust Video Matting, product: U2-Net) into `data/ai` with checksum checks (finding and downloading use `fv-media`), runs the model frame by frame on the graphics card with fallback to the CPU, saves a lossless mask video and a see-through VP9 preview next to it; pictures become a transparent PNG at full size. Cancel flag and progress callbacks instead of events.
+- `fv-core`: `Clip::cutout`, `active_cutout` (a video's cut-out only counts while it covers the used part, 0.05 s slack) and `cutout_outdated`.
+- App: `cutout.rs` runs jobs in a background thread (ask before downloading, download, cut, preview, cancel, one at a time) and puts the result on the clip as one undo step. The Remove background block has an AI cut-out part: Person / Product, "Cut out the background" / "Cut out again", progress bar, Cancel, "Download and cut out" / "Not now" question with the size in MB, "Remove cut-out", and a note when the clip was lengthened after the cut. Remove property also takes it off.
+- Preview: a video with a cut-out plays the see-through WebM (decoded with libvpx, so the transparency is kept; a test proves it) from the second it was cut; its pictures are cached under their own name; its colour key is skipped. A picture with a cut-out shows the transparent PNG.
+- Export: the mask is laid over the original file (old graph code), pictures use the cut-out PNG. A real export test builds a mask by hand (white left half) and checks that the left half is the original and the right half is see-through.
+- Tests: fv-cutout 7, cut-out manager 5, plus panel, layer, converter, decode and real-export tests. Whole workspace passes, clippy clean, app starts. Two ignored real-AI tests (`fv-cutout/tests/real_ai.rs`) download about 46 MB and need a video / picture; they have NOT been run, so the models, DirectML and the speed are untested here.
+- A power cut during this phase zeroed the end of two test files; they were rebuilt, nothing else was damaged.
+
 ## 2026-11-29 10:22 | Phase 8 done (export) - not yet seen by eye
 
 Built:

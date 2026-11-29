@@ -15,6 +15,7 @@ pub struct LookMut<'a> {
     pub opacity: &'a mut f64,
     pub rotation: &'a mut f64,
     pub crop: &'a mut Crop,
+    pub cutout: &'a mut Option<fv_core::model::look::Cutout>,
     pub effects: &'a mut EffectsStyle,
     pub animation: &'a mut AnimationSettings,
     pub chroma: &'a mut ChromaKey,
@@ -23,9 +24,9 @@ pub struct LookMut<'a> {
 pub fn update_look(p: &mut Project, id: ClipId, change: impl FnOnce(LookMut)) {
     let is_video = p.clip(id).is_some_and(|c| c.kind == ClipKind::Video);
     if is_video {
-        update_video_transform(p, id, |t| change(LookMut { opacity: &mut t.opacity, rotation: &mut t.rotation, crop: &mut t.crop, effects: &mut t.effects, animation: &mut t.animation, chroma: &mut t.chroma }));
+        update_video_transform(p, id, |t| change(LookMut { opacity: &mut t.opacity, rotation: &mut t.rotation, crop: &mut t.crop, effects: &mut t.effects, animation: &mut t.animation, chroma: &mut t.chroma, cutout: &mut t.cutout }));
     } else {
-        update_overlay(p, id, |o| change(LookMut { opacity: &mut o.opacity, rotation: &mut o.rotation, crop: &mut o.crop, effects: &mut o.effects, animation: &mut o.animation, chroma: &mut o.chroma }));
+        update_overlay(p, id, |o| change(LookMut { opacity: &mut o.opacity, rotation: &mut o.rotation, crop: &mut o.crop, effects: &mut o.effects, animation: &mut o.animation, chroma: &mut o.chroma, cutout: &mut o.cutout }));
     }
 }
 

@@ -2,7 +2,9 @@
 
 use super::controls::{Env, card, choice, note};
 use super::look::{Side, look_of, reset_crop, set_crop, set_glow_strength, set_opacity, set_rotation, set_shadow_strength, update_look};
+use crate::cutout::CutoutManager;
 use crate::format::{format_size, format_time};
+use fv_cutout::Target;
 use eframe::egui::{ColorImage, Context, RichText, TextureHandle, TextureOptions, Ui, vec2};
 use fv_core::edit::update::{update_clip, update_clip_audio, update_overlay};
 use fv_core::ids::ClipId;
@@ -314,7 +316,7 @@ pub fn keyframes(env: &mut Env, ui: &mut Ui, clip: &Clip) -> Option<f64> {
 }
 
 /// Remove one colour (a green screen).
-pub fn background(env: &mut Env, ui: &mut Ui, clip: &Clip, picking: &mut Option<ClipId>) {
+pub fn background(env: &mut Env, ui: &mut Ui, clip: &Clip, picking: &mut Option<ClipId>, cutouts: &CutoutManager, action: &mut Option<CutoutAction>) {
     let chroma = match (&clip.transform, &clip.overlay) {
         (Some(t), _) if clip.kind == ClipKind::Video => t.chroma.clone(),
         (_, Some(o)) => o.chroma.clone(),
@@ -333,6 +335,7 @@ pub fn background(env: &mut Env, ui: &mut Ui, clip: &Clip, picking: &mut Option<
             env.slider(ui, "Soft edge", chroma.softness, 0.0..=1.0, true, move |p, v| update_look(p, id, |l| l.chroma.softness = v));
             note(ui, "Everything close to the colour becomes see-through, so what is on the tracks below shows instead. Raise Range until the background is gone, and Soft edge to blend the border.");
         }
+        ai_cutout(ui, clip, cutouts, action);
     });
 }
 
@@ -362,4 +365,79 @@ pub fn enhance(env: &mut Env, ui: &mut Ui, clip: &Clip) {
         });
         note(ui, "Colour changes show here. Noise, sharpening and smooth slow motion are applied when you export.");
     });
+}
+
+/// What the AI cut-out part of the block asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CutoutAction {
+    Choose(ClipId, Target),
+    Start(ClipId, Target),
+    ConfirmDownload,
+    Cancel,
+    Remove(ClipId),
+}
+
+/// The AI cut-out: choose what to keep (a person or a product), press the button, and an AI model removes the background.
+fn ai_cutout(ui: &mut Ui, clip: &Clip, cutouts: &CutoutManager, action: &mut Option<CutoutAction>) {
+    let id = clip.id;
+    ui.separator();
+    ui.label(RichText::new("AI cut-out").strong());
+    let mine = cutouts.running.as_ref().filter(|r| r.job.clip == id);
+    let busy = cutouts.is_busy();
+    let target = mine.map_or_else(|| cutouts.target_of(clip), |r| r.job.target);
+    ui.horizontal(|ui| {
+        ui.add_enabled_ui(mine.is_none(), |ui| {
+            if ui.selectable_label(target == Target::Person, "Person").on_hover_text("People in video: soft hair edges, steady from frame to frame").clicked() {
+                *action = Some(CutoutAction::Choose(id, Target::Person));
+            }
+            if ui.selectable_label(target == Target::Product, "Product").on_hover_text("Products and objects: keeps the main object of the picture").clicked() {
+                *action = Some(CutoutAction::Choose(id, Target::Product));
+            }
+        });
+    });
+
+    if let Some(r) = mine {
+        let text = if r.downloading {
+            "Downloading the AI files..."
+        } else if r.preview {
+            "Making the preview..."
+        } else {
+            "Cutting out the background..."
+        };
+        ui.add(eframe::egui::ProgressBar::new(r.progress.clamp(0.0, 1.0)).text(format!("{text} {:.0}%", r.progress * 100.0)));
+        if ui.button("Cancel").clicked() {
+            *action = Some(CutoutAction::Cancel);
+        }
+        return;
+    }
+    if let Some(job) = cutouts.asking.as_ref().filter(|j| j.clip == id) {
+        note(ui, &format!("The first time, the AI engine and a small model (about {} MB) are downloaded into this app's data folder. The picture is cut out on this PC; nothing is sent anywhere.", cutouts.download_mb(job.target)));
+        ui.horizontal(|ui| {
+            if ui.button("Download and cut out").clicked() {
+                *action = Some(CutoutAction::ConfirmDownload);
+            }
+            if ui.button("Not now").clicked() {
+                *action = Some(CutoutAction::Cancel);
+            }
+        });
+        return;
+    }
+    ui.horizontal(|ui| {
+        let label = if clip.cutout().is_some() { "Cut out again" } else { "Cut out the background" };
+        if ui.add_enabled(!busy, eframe::egui::Button::new(label)).clicked() {
+            *action = Some(CutoutAction::Start(id, target));
+        }
+        if clip.cutout().is_some() && ui.button("Remove cut-out").clicked() {
+            *action = Some(CutoutAction::Remove(id));
+        }
+    });
+    let text = if clip.cutout_outdated() {
+        "This clip was lengthened after the cut-out was made, so the cut-out is not used. Press Cut out again.".to_owned()
+    } else if let Some(cut) = clip.cutout() {
+        format!("Done ({}). {}", if cut.target == Target::Person { "person" } else { "product" }, if clip.kind == ClipKind::Video { "It covers the part of the clip you had when you pressed the button; if you lengthen the clip, cut it out again." } else { "" })
+    } else {
+        let mb = cutouts.download_mb(target);
+        if mb > 0 { format!("The first time, about {mb} MB are downloaded (you are asked first).") } else { "Runs on this PC; nothing is sent anywhere.".to_owned() }
+    };
+    note(ui, &text);
 }

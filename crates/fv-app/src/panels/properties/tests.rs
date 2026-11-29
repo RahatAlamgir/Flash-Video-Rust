@@ -208,3 +208,55 @@ fn background_and_enhance_blocks_can_be_added_changed_and_removed() {
     assert!(!t.chroma.enabled);
     assert_eq!(t.enhance, Default::default());
 }
+
+#[test]
+fn the_cutout_part_of_the_block_draws_in_every_state_and_its_buttons_act() {
+    use crate::cutout::{CutoutManager, Event, Made, Runner};
+    use fv_cutout::Target;
+    use std::sync::Arc;
+
+    let mut rig = Rig::new();
+    let clip = rig.video();
+    rig.state.editor.select_clip(Some(clip));
+    apply(&mut rig.state, 0.0, BlockChoice::Add(clip, BlockId::Background));
+    rig.frame(vec![]);
+    rig.frame(vec![]); // idle
+
+    // asking for the download
+    rig.state.cutouts = CutoutManager::with(Arc::new(|_, _, _| Ok(Made::Video { mask: "m.mkv".into() })), Arc::new(|_| 31));
+    let ctx = rig.ctx.clone();
+    rig.state.cutouts.start(&ctx, &rig.state.editor.project, clip, Target::Person).unwrap();
+    assert!(rig.state.cutouts.asking.is_some());
+    rig.frame(vec![]);
+    rig.frame(vec![]);
+
+    // running, in each of its parts
+    let runner: Runner = Arc::new(|_, cancel, send| {
+        send(Event::Downloading { done: 5, total: 10 });
+        send(Event::Cutting { preview: false, done: 1.0, total: 4.0 });
+        send(Event::Cutting { preview: true, done: 1.0, total: 4.0 });
+        while !cancel.load(std::sync::atomic::Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Err("The cut-out was cancelled.".into())
+    });
+    rig.state.cutouts = CutoutManager::with(runner, Arc::new(|_| 0));
+    rig.state.cutouts.start(&ctx, &rig.state.editor.project, clip, Target::Person).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let _ = rig.state.cutouts.poll();
+    rig.frame(vec![]);
+    rig.frame(vec![]);
+    assert!(rig.state.cutouts.is_busy());
+    rig.state.cutouts.cancel();
+
+    // done: the buttons for "again" and "remove"
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let _ = rig.state.cutouts.poll();
+    crate::cutout::set_cutout(&mut rig.state.editor.project, clip, Some(fv_core::model::look::Cutout { id: 1, target: Target::Person, from: 0.0, to: 6.0, path: "m.mkv".into() }));
+    rig.frame(vec![]);
+    rig.frame(vec![]);
+    assert!(blocks::in_use(rig.state.editor.project.clip(clip).unwrap(), BlockId::Background), "a cut-out keeps the block shown");
+
+    apply(&mut rig.state, 5.0, BlockChoice::Remove(clip, BlockId::Background));
+    assert!(rig.state.editor.project.clip(clip).unwrap().cutout().is_none(), "Remove property also takes the cut-out off");
+}
