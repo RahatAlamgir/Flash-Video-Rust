@@ -4,6 +4,8 @@ use crate::dialogs::ffmpeg_setup::FfmpegDialog;
 use crate::jobs::Jobs;
 use crate::media_store::MediaStore;
 use crate::panels::media::MediaView;
+use crate::panels::preview::{OverlayCache, PreviewView};
+use crate::panels::properties::PropertiesView;
 use crate::panels::timeline::TimelineView;
 use crate::playback::Playback;
 use crate::widgets::toast::Toasts;
@@ -22,6 +24,9 @@ pub struct AppState {
     pub ffmpeg_dialog: FfmpegDialog,
     pub media_view: MediaView,
     pub timeline: TimelineView,
+    pub preview: PreviewView,
+    pub overlays: OverlayCache,
+    pub properties: PropertiesView,
 }
 
 impl AppState {
@@ -36,6 +41,9 @@ impl AppState {
             ffmpeg_dialog: FfmpegDialog::Hidden,
             media_view: MediaView::default(),
             timeline: TimelineView::default(),
+            preview: PreviewView::default(),
+            overlays: OverlayCache::default(),
+            properties: PropertiesView::default(),
         };
         if find_ffmpeg().is_none() || find_ffprobe().is_none() {
             state.ask_for_ffmpeg();

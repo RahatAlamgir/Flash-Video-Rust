@@ -4,6 +4,7 @@ use super::geometry::Geometry;
 use super::interact::{Hit, hit_test};
 use super::view::MenuTarget;
 use crate::actions;
+use crate::panels::properties::blocks::{self, BlockChoice};
 use crate::state::AppState;
 use eframe::egui::{Response, RichText, Ui};
 use fv_core::ids::ClipId;
@@ -18,6 +19,7 @@ enum Choice {
     Delete(ClipId),
     AddTrack,
     RemoveTopTrack,
+    Block(BlockChoice),
 }
 
 pub fn show(response: &Response, state: &mut AppState, g: &Geometry, now: f64) {
@@ -50,6 +52,7 @@ pub fn show(response: &Response, state: &mut AppState, g: &Geometry, now: f64) {
         Some(Choice::Delete(id)) => actions::delete(state, now, id),
         Some(Choice::AddTrack) => actions::add_track_on_top(state, now),
         Some(Choice::RemoveTopTrack) => actions::remove_top_track_if_empty(state, now),
+        Some(Choice::Block(c)) => blocks::apply(state, now, c),
         None => {}
     }
 }
@@ -77,6 +80,9 @@ fn clip_menu(ui: &mut Ui, state: &AppState, id: ClipId, choice: &mut Option<Choi
             *choice = Some(Choice::SplitAudio(id));
             ui.close();
         }
+    }
+    if let Some(c) = blocks::menu_entries(ui, state, id) {
+        *choice = Some(Choice::Block(c));
     }
     ui.separator();
     if ui.button("Duplicate").clicked() {

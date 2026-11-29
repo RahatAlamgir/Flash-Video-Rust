@@ -11,6 +11,8 @@ mod names;
 mod strips;
 mod view;
 
+pub use layout::wheel_zoom_factor;
+pub use names::clip_color;
 pub use view::TimelineView;
 
 #[cfg(test)]

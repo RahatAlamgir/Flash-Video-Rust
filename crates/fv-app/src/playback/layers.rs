@@ -21,8 +21,6 @@ pub struct Layer {
     path: PathBuf,
     fps: f64,
     size: (u32, u32),
-    /// Width / height of the video, for fitting it into the canvas.
-    pub aspect: f32,
     pub texture: Option<TextureHandle>,
     stream: Option<Box<dyn FrameStream>>,
     pending: Option<Frame>,
@@ -43,7 +41,6 @@ impl Layer {
             path: asset.path.clone(),
             fps: if asset.fps > 0.0 { asset.fps } else { 25.0 },
             size,
-            aspect: asset.width.max(1) as f32 / asset.height.max(1) as f32,
             texture: None,
             stream: None,
             pending: None,

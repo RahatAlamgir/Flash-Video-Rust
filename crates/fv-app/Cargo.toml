@@ -15,3 +15,4 @@ rfd = "0.18.0"
 fv-core = { path = "../fv-core" }
 fv-media = { path = "../fv-media" }
 cpal = "0.18.2"
+fv-render = { version = "0.1.0", path = "../fv-render" }

@@ -5,6 +5,31 @@ Every change to the project or the plan is recorded here with date and time.
 
 ---
 
+## 2026-11-29 10:02 | Phase 6 done (properties panel, text / shapes / pictures) - not yet seen by eye
+
+Built:
+- `fv-render` (was empty): draws text (system fonts found with fontdb, wrapping, bold / italic, alignment, outline, background box), the 13 shapes (fill and border with independent opacities), pictures with crop, and shadow / glow around any of them. Pure CPU with tiny-skia + ab_glyph; the export (Phase 8) will use the very same code. 22 tests. `RenderMetrics` replaces the rough text measure so aligning and picking use real text sizes.
+- Preview (`panels/preview/overlays.rs`): text, shapes and pictures are drawn by `fv-render` into textures, redrawn only when their look changes, then placed turned / cropped / see-through like videos. Pictures are loaded at up to 1920x1080 (first load is on the UI thread).
+- Top bar: Text and Shape buttons add a clip at the playhead (own track) and select it; Picture opens the import dialog (then double-click the picture in the library).
+- Properties panel (`panels/properties/`): header with kind colour, name and length; Playback (speed, volume), Text, Shape (picker with small pictures), Audio (noise, rumble, loudness, fades), Source details. Optional blocks Appearance, Crop, Shadow and glow, Transitions / Animation appear only after "Add property" in the right-click menu of the clip (preview and timeline) or when already in use; "Remove property" puts the settings back to normal. Blocks can be minimised (remembered). With keyframes, opacity / rotation / crop / strengths / volume change the keyframe at the playhead.
+- Every slider drag is one undo step, a click is one step, typing merges. 17 new panel tests (real egui, fake mouse), whole app 99 tests; clippy clean; app starts.
+- Not verified: how it looks and feels in the real window (fonts, layout of the panel, colour pickers, drawing quality of text and shapes next to the old app).
+
+Not in this phase (later): keyframes block, remove-background / chroma key, Enhance (Phase 7); cut-out (Phase 9).
+Known gaps: the old shape list had 14 entries in the plan, the core has 13 (as the old app); picture size / shape changes with the mouse use the same handles as text.
+
+## 2026-11-29 09:35 | Phase 5 done (preview editing) - not yet seen by eye
+
+Built (`fv-app/src/panels/preview/`, one small file per job):
+- Canvas drawn in a frame that fits the window, with zoom 25-800% (wheel around the mouse, +/- buttons, "Fit" label, double-click the dark background) and panning (Ctrl+drag, middle button, dragging the dark background, Shift / Alt + wheel).
+- Videos and pictures are drawn on turned, cropped, see-through quads (keyframes and enter / exit animation included). Text and shapes show as labelled boxes until Phase 6 draws them; text size uses a rough measure (`text_metrics.rs`) until `fv-render` exists.
+- Click selects the top object, empty canvas clears the selection. Drag moves (clicks onto the centre lines and frame edges, magenta guide lines, Alt turns it off); corners resize around the centre; sides stretch pictures / shapes / text wrap width (not videos or keyframed objects); the turn handle rotates (Shift = 15 degree steps). With keyframes, changes go into the keyframe at the playhead. Each drag is one undo step.
+- Canvas edge handles (right, bottom, corner) resize the canvas (clicks onto common sizes, Shift keeps the shape, Alt turns clicking off). Size label under the canvas and a Canvas button in the top bar open the same menu: presets, exact width and height, "Follow the first video".
+- Right-click an object: Align x6, Fit, Fill, Reset position, Duplicate, Delete.
+- 34 new tests (maths, edits, and the real panel driven with fake mouse events). Whole workspace passes, clippy clean, app starts and runs.
+- A timing test in playback (real clock) failed once when the whole workspace ran in parallel and passed on every rerun; it is load-sensitive, not a bug in this phase.
+- Not verified: how it looks and feels in the real window (handles, guides, picture drawing, drag feel, menus).
+
 ## 2026-11-29 09:10 | Phase 4 done (timeline) - not yet seen by eye
 
 Built (`fv-app/src/panels/timeline/`, one small file per job):

@@ -190,24 +190,24 @@ Port from: `components/timeline.ts`, `clipVisuals.ts`, `services/timelineDrag.ts
 ### Phase 5: Preview editing
 Port from: `components/preview.ts`, `previewZoom.ts`, `overlayLayer.ts`, `canvasHandles.ts`, `canvasMenu.ts`,
 `services/overlayDrag.ts`, `arrange.ts`, `overlay/geometry.ts`.
-- [ ] Layering with turned quads, crop, opacity.
-- [ ] Click to select, drag to move with snapping to centre lines and edges (Alt off), corner resize, side stretch
+- [x] Layering with turned quads, crop, opacity.
+- [x] Click to select, drag to move with snapping to centre lines and edges (Alt off), corner resize, side stretch
       (text wrap width), rotate handle (Shift = 15° steps).
-- [ ] Canvas zoom 25–800%, Fit label, panning (Ctrl+drag, middle button, background drag, Shift/Alt+wheel).
-- [ ] Canvas edge, size label + menu, resize handles (Shift keeps shape, snaps to standard sizes),
+- [x] Canvas zoom 25–800%, Fit label, panning (Ctrl+drag, middle button, background drag, Shift/Alt+wheel).
+- [x] Canvas edge, size label + menu, resize handles (Shift keeps shape, snaps to standard sizes),
       toolbar Canvas dropdown with presets and exact width / height.
-- [ ] Canvas right-click menu: Align ×6, Fit, Fill, Reset, Duplicate, Delete.
+- [x] Canvas right-click menu: Align ×6, Fit, Fill, Reset, Duplicate, Delete.
 - **Done when:** moving, resizing, turning and aligning a video works at any zoom and the canvas can be resized.
 
 ### Phase 6: Properties panel + text, pictures, shapes
 Port from: `components/properties.ts`, `blocks.ts`, `collapsible.ts`, `overlaySection.ts`, `audioSection.ts`,
 `overlay/textRenderer.ts`, `shapeRenderer.ts`, `effects.ts`, `imageRenderer.ts`.
-- [ ] Panel header (kind, name, length), card blocks that minimise (remembered), switches, button groups, shape grid.
-- [ ] Optional blocks shown only when added (Add / Remove property in right-click menus) or already in use.
-- [ ] `fv-render`: text (fonts list from the old app, bold, italic, alignment, outline, background box, wrapping),
+- [x] Panel header (kind, name, length), card blocks that minimise (remembered), switches, button groups, shape grid.
+- [x] Optional blocks shown only when added (Add / Remove property in right-click menus) or already in use.
+- [x] `fv-render`: text (fonts list from the old app, bold, italic, alignment, outline, background box, wrapping),
       the 14 shapes with fill and optional border, shadow and glow, pictures with crop and effects.
-- [ ] Toolbar: Text, Picture, Shape. Their clips on their own tracks.
-- [ ] Blocks: speed, volume, opacity, rotation, crop, animation / transitions, shadow and glow, audio tools, source details.
+- [x] Toolbar: Text, Picture, Shape. Their clips on their own tracks.
+- [x] Blocks: speed, volume, opacity, rotation, crop, animation / transitions, shadow and glow, audio tools, source details.
 - **Done when:** every block changes the preview live, and every slider drag is one undo step.
 
 ### Phase 7: Keyframes, chroma key, enhance

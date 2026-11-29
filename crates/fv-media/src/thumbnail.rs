@@ -43,6 +43,14 @@ pub fn video_thumbnail(path: &Path, duration: f64, width: u32, height: u32) -> R
     Ok(Rgba { width: tw, height: th, data: output.stdout })
 }
 
+/// A picture file at (at most) the given size, for drawing it on the canvas.
+pub fn picture_pixels(path: &Path, max_w: u32, max_h: u32) -> Result<Rgba, String> {
+    let img = image::open(path).map_err(|e| format!("The picture could not be read ({e})"))?;
+    let img = if img.width() > max_w || img.height() > max_h { img.thumbnail(max_w, max_h) } else { img };
+    let rgba = img.to_rgba8();
+    Ok(Rgba { width: rgba.width(), height: rgba.height(), data: rgba.into_raw() })
+}
+
 /// A shrunken copy of a picture file.
 pub fn image_thumbnail(path: &Path) -> Result<Rgba, String> {
     let img = image::open(path).map_err(|e| format!("The picture could not be read ({e})"))?;

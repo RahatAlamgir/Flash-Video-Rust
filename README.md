@@ -18,7 +18,7 @@ installer/          Installer script (later)
 Doc/                PLAN.md (the plan) and log.md (progress, with date and time)
 crates/
   fv-core/          Project data and editing rules (no UI)        [Phase 1]
-  fv-render/        Drawing text, shapes, effects (preview + export) [Phase 6]
+  fv-render/        Drawing text, shapes, pictures, shadow and glow (preview + export) [Phase 6]
   fv-media/         FFmpeg: find, download, probe, decode          [Phase 2-3]
   fv-export/        Export with FFmpeg                              [Phase 8]
   fv-cutout/        AI cut-out                                      [Phase 9]
@@ -37,6 +37,8 @@ crates/
 - Phase 2 (media): find / download FFmpeg, import files, thumbnails, media panel with grid and list views.
 - Phase 3 (playback): decode video and sound through FFmpeg pipes, sound-card clock, play / pause / scrub in the preview (Space, Home, End; F3 shows a debug line). Timeline comes in Phase 4, so for now double-click media to put it on the timeline.
 - Phase 4 (timeline): ruler, tracks, clips with film strip / waveform, drag / trim / snap, drag media from the library, wheel zoom, right-click menus, S / Delete / Ctrl+Z / Ctrl+Y. Window not yet checked by eye.
+- Phase 5 (preview editing): zoom and pan the canvas, select / move / resize / turn objects, resize the canvas (edge handles and the Canvas menu), right-click align / fit / fill. Not yet checked by eye.
+- Phase 6 (properties, text, shapes): `fv-render` draws text, shapes, pictures with shadow and glow; Properties panel with optional blocks; Text / Shape / Picture buttons. Not yet checked by eye.
 
 Tests that run the real FFmpeg need it on this PC. Point at a folder with `ffmpeg.exe` and `ffprobe.exe`:
 

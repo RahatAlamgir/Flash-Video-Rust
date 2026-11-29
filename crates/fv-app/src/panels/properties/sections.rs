@@ -1,0 +1,276 @@
+//! The blocks of the panel: playback, text, shape, appearance, crop, shadow and glow, transitions, audio, source.
+
+use super::controls::{Env, card, choice, note};
+use super::look::{Side, look_of, reset_crop, set_crop, set_glow_strength, set_opacity, set_rotation, set_shadow_strength, update_look};
+use crate::format::{format_size, format_time};
+use eframe::egui::{ColorImage, Context, RichText, TextureHandle, TextureOptions, Ui, vec2};
+use fv_core::edit::update::{update_clip, update_clip_audio, update_overlay};
+use fv_core::ids::ClipId;
+use fv_core::model::asset::{AssetKind, MediaAsset};
+use fv_core::model::clip::{Clip, ClipKind};
+use fv_core::model::look::AnimationKind;
+use fv_core::model::style::{ShapeKind, ShapeStyle, TextAlign};
+use fv_core::motion::keyframes::motion_at;
+use fv_core::timeline::math::{MAX_SPEED, MIN_SPEED};
+use std::collections::HashMap;
+
+pub const FONT_FAMILIES: [&str; 10] = ["Segoe UI", "Arial", "Verdana", "Trebuchet MS", "Georgia", "Times New Roman", "Impact", "Comic Sans MS", "Courier New", "Consolas"];
+
+pub const SHAPE_KINDS: [(ShapeKind, &str); 13] = [
+    (ShapeKind::Rectangle, "Rectangle"),
+    (ShapeKind::Rounded, "Rounded rectangle"),
+    (ShapeKind::Ellipse, "Ellipse"),
+    (ShapeKind::Triangle, "Triangle"),
+    (ShapeKind::Diamond, "Diamond"),
+    (ShapeKind::Star, "Star"),
+    (ShapeKind::Hexagon, "Hexagon"),
+    (ShapeKind::Heart, "Heart"),
+    (ShapeKind::Plus, "Plus"),
+    (ShapeKind::ArrowRight, "Arrow right"),
+    (ShapeKind::ArrowLeft, "Arrow left"),
+    (ShapeKind::ArrowUp, "Arrow up"),
+    (ShapeKind::ArrowDown, "Arrow down"),
+];
+
+pub const ANIMATIONS: [(AnimationKind, &str, &str); 8] = [
+    (AnimationKind::None, "None", "None"),
+    (AnimationKind::Fade, "Fade in", "Fade out"),
+    (AnimationKind::SlideLeft, "Slide in from left", "Slide out to left"),
+    (AnimationKind::SlideRight, "Slide in from right", "Slide out to right"),
+    (AnimationKind::SlideUp, "Slide in from top", "Slide out to top"),
+    (AnimationKind::SlideDown, "Slide in from bottom", "Slide out to bottom"),
+    (AnimationKind::Zoom, "Zoom in", "Zoom out"),
+    (AnimationKind::Pop, "Pop in", "Pop out"),
+];
+
+const DENOISE: [&str; 4] = ["Off", "Light", "Medium", "Strong"];
+
+fn strings(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| (*s).to_owned()).collect()
+}
+
+/// The value a slider shows: with keyframes, the value at the playhead.
+fn at_playhead(clip: &Clip, playhead: f64) -> fv_core::model::keyframe::Motion {
+    motion_at(clip, (playhead - clip.start).clamp(0.0, clip.duration()))
+}
+
+pub fn playback(env: &mut Env, ui: &mut Ui, clip: &Clip) {
+    let id = clip.id;
+    let playhead = env.editor.playhead;
+    card(ui, "Playback", |ui| {
+        env.slider(ui, &format!("Speed  {:.2}x", clip.speed), clip.speed, MIN_SPEED..=MAX_SPEED, false, move |p, v| {
+            update_clip(p, id, Some(v), None);
+        });
+        let volume = at_playhead(clip, playhead).volume;
+        env.slider(ui, "Volume", volume, 0.0..=1.0, true, move |p, v| {
+            if !fv_core::edit::keyframes::change_at_playhead(p, id, playhead, |m| m.volume = v) {
+                update_clip(p, id, None, Some(v));
+            }
+        });
+    });
+}
+
+pub fn text(env: &mut Env, ui: &mut Ui, clip: &Clip) {
+    let Some(style) = clip.overlay.as_ref().and_then(|o| o.text.clone()) else { return };
+    let id = clip.id;
+    card(ui, "Text", |ui| {
+        env.text_area(ui, &style.text, move |p, v| update_overlay(p, id, |o| {
+            if let Some(t) = &mut o.text {
+                t.text = v;
+            }
+        }));
+        let fonts = strings(&FONT_FAMILIES);
+        let current = FONT_FAMILIES.iter().position(|f| *f == style.font_family).unwrap_or(0);
+        env.combo(ui, "font", "Font", &fonts, current, move |p, i| update_overlay(p, id, |o| {
+            if let Some(t) = &mut o.text {
+                t.font_family = FONT_FAMILIES[i].to_owned();
+            }
+        }));
+        env.number(ui, "Size", style.font_size, 0.01..=0.5, 0.2, 100.0, "%", move |p, v| update_overlay(p, id, |o| {
+            if let Some(t) = &mut o.text {
+                t.font_size = v;
+            }
+        }));
+        ui.horizontal(|ui| {
+            if choice(ui, RichText::new("B").strong(), style.bold, "Bold") {
+                env.once(|p| update_overlay(p, id, |o| o.text.iter_mut().for_each(|t| t.bold = !style.bold)));
+            }
+            if choice(ui, RichText::new("I").italics(), style.italic, "Italic") {
+                env.once(|p| update_overlay(p, id, |o| o.text.iter_mut().for_each(|t| t.italic = !style.italic)));
+            }
+            ui.separator();
+            for (align, name, hint) in [(TextAlign::Left, "Left", "Align left"), (TextAlign::Center, "Centre", "Align centre"), (TextAlign::Right, "Right", "Align right")] {
+                if choice(ui, name, style.align == align, hint) {
+                    env.once(|p| update_overlay(p, id, |o| o.text.iter_mut().for_each(|t| t.align = align)));
+                }
+            }
+        });
+        env.color(ui, "Colour", &style.color, move |p, v| update_overlay(p, id, |o| {
+            if let Some(t) = &mut o.text {
+                t.color = v;
+            }
+        }));
+        env.checkbox(ui, "Outline", style.outline, move |p, v| update_overlay(p, id, |o| o.text.iter_mut().for_each(|t| t.outline = v)));
+        env.checkbox(ui, "Background box", style.background, move |p, v| update_overlay(p, id, |o| o.text.iter_mut().for_each(|t| t.background = v)));
+        if style.background {
+            env.color(ui, "Box colour", &style.background_color, move |p, v| update_overlay(p, id, |o| {
+            if let Some(t) = &mut o.text {
+                t.background_color = v;
+            }
+        }));
+        }
+    });
+}
+
+fn shape_icon(ctx: &Context, icons: &mut HashMap<ShapeKind, TextureHandle>, kind: ShapeKind) -> TextureHandle {
+    icons
+        .entry(kind)
+        .or_insert_with(|| {
+            let style = ShapeStyle { kind, fill_color: "#c6cddd".into(), border: false, ..ShapeStyle::default() };
+            let b = fv_render::render_shape(&style, 1.0, 1.0, 44.0, 44.0, None);
+            let image = ColorImage::from_rgba_premultiplied([b.width as usize, b.height as usize], &b.rgba);
+            ctx.load_texture(format!("shape-icon-{kind:?}"), image, TextureOptions::LINEAR)
+        })
+        .clone()
+}
+
+pub fn shape(env: &mut Env, ui: &mut Ui, ctx: &Context, icons: &mut HashMap<ShapeKind, TextureHandle>, clip: &Clip) {
+    let Some(style) = clip.overlay.as_ref().and_then(|o| o.shape.clone()) else { return };
+    let id = clip.id;
+    card(ui, "Shape", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for (kind, name) in SHAPE_KINDS {
+                let texture = shape_icon(ctx, icons, kind);
+                let button = eframe::egui::Button::image(eframe::egui::Image::new(&texture).fit_to_exact_size(vec2(22.0, 22.0))).selected(style.kind == kind);
+                if ui.add(button).on_hover_text(name).clicked() {
+                    env.once(|p| update_overlay(p, id, |o| o.shape.iter_mut().for_each(|s| s.kind = kind)));
+                }
+            }
+        });
+        env.color(ui, "Fill", &style.fill_color, move |p, v| update_overlay(p, id, |o| {
+            if let Some(s) = &mut o.shape {
+                s.fill_color = v;
+            }
+        }));
+        env.slider(ui, "Fill opacity", style.fill_opacity, 0.0..=1.0, true, move |p, v| update_overlay(p, id, |o| o.shape.iter_mut().for_each(|s| s.fill_opacity = v)));
+        env.checkbox(ui, "Border", style.border, move |p, v| update_overlay(p, id, |o| o.shape.iter_mut().for_each(|s| s.border = v)));
+        if style.border {
+            env.color(ui, "Border colour", &style.border_color, move |p, v| update_overlay(p, id, |o| {
+            if let Some(s) = &mut o.shape {
+                s.border_color = v;
+            }
+        }));
+            env.number(ui, "Thickness", style.border_width, 0.001..=0.2, 0.05, 100.0, "%", move |p, v| update_overlay(p, id, |o| o.shape.iter_mut().for_each(|s| s.border_width = v)));
+            env.slider(ui, "Border opacity", style.border_opacity, 0.0..=1.0, true, move |p, v| update_overlay(p, id, |o| o.shape.iter_mut().for_each(|s| s.border_opacity = v)));
+        }
+    });
+}
+
+pub fn appearance(env: &mut Env, ui: &mut Ui, clip: &Clip) {
+    let id = clip.id;
+    let playhead = env.editor.playhead;
+    let m = at_playhead(clip, playhead);
+    card(ui, "Appearance", |ui| {
+        env.slider(ui, "Opacity", m.opacity, 0.0..=1.0, true, move |p, v| set_opacity(p, id, playhead, v));
+        env.number(ui, "Rotation", m.rotation, -1440.0..=1440.0, 1.0, 1.0, "\u{b0}", move |p, v| set_rotation(p, id, playhead, v));
+        note(ui, "Turn it with the round handle above it in the preview (hold Shift to click onto 15\u{b0} steps).");
+    });
+}
+
+pub fn crop(env: &mut Env, ui: &mut Ui, clip: &Clip) {
+    let id = clip.id;
+    let playhead = env.editor.playhead;
+    let c = at_playhead(clip, playhead).crop;
+    card(ui, "Crop", |ui| {
+        for (side, name, value) in [(Side::Left, "Left", c.left), (Side::Top, "Top", c.top), (Side::Right, "Right", c.right), (Side::Bottom, "Bottom", c.bottom)] {
+            env.slider(ui, name, value, 0.0..=0.9, true, move |p, v| set_crop(p, id, playhead, side, v));
+        }
+        if ui.button("Reset crop").clicked() {
+            env.once(|p| reset_crop(p, id, playhead));
+        }
+    });
+}
+
+pub fn effects(env: &mut Env, ui: &mut Ui, clip: &Clip) {
+    let Some(look) = look_of(clip) else { return };
+    let fx = look.effects;
+    let id = clip.id;
+    let playhead = env.editor.playhead;
+    let m = at_playhead(clip, playhead);
+    card(ui, "Shadow and glow", |ui| {
+        env.checkbox(ui, "Shadow", fx.shadow, move |p, v| update_look(p, id, |l| l.effects.shadow = v));
+        if fx.shadow {
+            env.color(ui, "Colour", &fx.shadow_color, move |p, v| update_look(p, id, |l| l.effects.shadow_color = v));
+            env.slider(ui, "Strength", m.shadow_opacity, 0.0..=1.0, true, move |p, v| set_shadow_strength(p, id, playhead, v));
+            env.number(ui, "Blur", fx.shadow_blur, 0.0..=0.15, 0.05, 100.0, "%", move |p, v| update_look(p, id, |l| l.effects.shadow_blur = v));
+            env.number(ui, "Distance", fx.shadow_distance, 0.0..=0.15, 0.05, 100.0, "%", move |p, v| update_look(p, id, |l| l.effects.shadow_distance = v));
+            env.number(ui, "Angle", fx.shadow_angle, 0.0..=360.0, 1.0, 1.0, "\u{b0}", move |p, v| update_look(p, id, |l| l.effects.shadow_angle = v));
+        }
+        env.checkbox(ui, "Glow", fx.glow, move |p, v| update_look(p, id, |l| l.effects.glow = v));
+        if fx.glow {
+            env.color(ui, "Colour ", &fx.glow_color, move |p, v| update_look(p, id, |l| l.effects.glow_color = v));
+            env.slider(ui, "Strength ", m.glow_opacity, 0.0..=1.0, true, move |p, v| set_glow_strength(p, id, playhead, v));
+            env.number(ui, "Size", fx.glow_size, 0.0..=0.15, 0.05, 100.0, "%", move |p, v| update_look(p, id, |l| l.effects.glow_size = v));
+        }
+    });
+}
+
+pub fn transitions(env: &mut Env, ui: &mut Ui, clip: &Clip) {
+    let Some(look) = look_of(clip) else { return };
+    let a = look.animation;
+    let id = clip.id;
+    let title = if clip.kind == ClipKind::Video { "Transitions" } else { "Animation" };
+    let index_of = |kind: AnimationKind| ANIMATIONS.iter().position(|(k, _, _)| *k == kind).unwrap_or(0);
+    card(ui, title, |ui| {
+        let ins: Vec<String> = ANIMATIONS.iter().map(|(_, i, _)| (*i).to_owned()).collect();
+        let outs: Vec<String> = ANIMATIONS.iter().map(|(_, _, o)| (*o).to_owned()).collect();
+        env.combo(ui, "anim-in", "Enter", &ins, index_of(a.in_kind), move |p, i| update_look(p, id, |l| l.animation.in_kind = ANIMATIONS[i].0));
+        env.number(ui, "Seconds", a.in_duration, 0.0..=30.0, 0.05, 1.0, "", move |p, v| update_look(p, id, |l| l.animation.in_duration = v));
+        env.combo(ui, "anim-out", "Exit", &outs, index_of(a.out_kind), move |p, i| update_look(p, id, |l| l.animation.out_kind = ANIMATIONS[i].0));
+        env.number(ui, "Seconds ", a.out_duration, 0.0..=30.0, 0.05, 1.0, "", move |p, v| update_look(p, id, |l| l.animation.out_duration = v));
+        if clip.kind == ClipKind::Video {
+            note(ui, "For a crossfade, put the next video on a track above, overlapping the end of this one, and give it a Fade enter.");
+        }
+    });
+}
+
+/// Sound clean-up. Only for the clip that really plays the sound.
+pub fn audio(env: &mut Env, ui: &mut Ui, clip: &Clip, asset: Option<&MediaAsset>) {
+    let plays_sound = clip.kind == ClipKind::Audio || (clip.kind == ClipKind::Video && asset.is_some_and(|a| a.has_audio) && !clip.audio_detached);
+    if !plays_sound {
+        return;
+    }
+    let a = clip.audio.clone();
+    let id: ClipId = clip.id;
+    card(ui, "Audio", |ui| {
+        env.combo(ui, "denoise", "Noise", &strings(&DENOISE), usize::from(a.denoise).min(3), move |p, i| update_clip_audio(p, id, |s| s.denoise = i as u8));
+        env.checkbox(ui, "Reduce rumble (low cut)", a.low_cut, move |p, v| update_clip_audio(p, id, |s| s.low_cut = v));
+        env.checkbox(ui, "Even out loudness", a.normalize, move |p, v| update_clip_audio(p, id, |s| s.normalize = v));
+        env.number(ui, "Fade in", a.fade_in, 0.0..=60.0, 0.05, 1.0, " s", move |p, v| update_clip_audio(p, id, |s| s.fade_in = v));
+        env.number(ui, "Fade out", a.fade_out, 0.0..=60.0, 0.05, 1.0, " s", move |p, v| update_clip_audio(p, id, |s| s.fade_out = v));
+        note(ui, "Noise, rumble and loudness are applied when you export. Fades also play in the preview.");
+    });
+}
+
+/// Facts about the file.
+pub fn source(ui: &mut Ui, asset: &MediaAsset) {
+    card(ui, "Source", |ui| {
+        let row = |ui: &mut Ui, name: &str, value: String| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(name).color(crate::theme::colors::TEXT_DIM));
+                ui.label(value);
+            });
+        };
+        if asset.kind != AssetKind::Audio {
+            row(ui, "Resolution", format!("{} x {}", asset.width, asset.height));
+        }
+        if asset.fps > 0.0 {
+            row(ui, "Frame rate", format!("{} fps", (asset.fps * 100.0).round() / 100.0));
+        }
+        if asset.kind != AssetKind::Image {
+            row(ui, "Length", format_time(asset.duration));
+        }
+        row(ui, "Size", format_size(asset.size));
+        row(ui, "Path", asset.path.display().to_string());
+    });
+}

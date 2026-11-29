@@ -280,9 +280,18 @@ impl Playback {
 
     // ---------------------------------------------------------------- for drawing
 
-    /// The pictures to draw now, bottom first: (picture, width / height of the video).
-    pub fn visible_layers(&self) -> impl Iterator<Item = (&eframe::egui::TextureHandle, f32)> {
-        self.visible.iter().filter_map(|id| self.layers.get(id)).filter_map(|l| l.texture.as_ref().map(|t| (t, l.aspect)))
+    #[cfg(test)]
+    /// The pictures to draw now, bottom first: picture.
+    pub fn visible_layers(&self) -> impl Iterator<Item = &eframe::egui::TextureHandle> {
+        self.visible.iter().filter_map(|id| self.layers.get(id)).filter_map(|l| l.texture.as_ref())
+    }
+
+    /// The picture of one clip on screen now, if it has one.
+    pub fn layer_texture(&self, clip: fv_core::ids::ClipId) -> Option<&eframe::egui::TextureHandle> {
+        if !self.visible.contains(&clip) {
+            return None;
+        }
+        self.layers.get(&clip).and_then(|l| l.texture.as_ref())
     }
 
     /// A file was removed from the library: forget its pictures.
