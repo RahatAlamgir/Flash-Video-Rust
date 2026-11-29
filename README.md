@@ -20,7 +20,7 @@ crates/
   fv-core/          Project data and editing rules (no UI)        [Phase 1]
   fv-render/        Drawing text, shapes, pictures, shadow and glow (preview + export) [Phase 6]
   fv-media/         FFmpeg: find, download, probe, decode          [Phase 2-3]
-  fv-export/        Export with FFmpeg                              [Phase 8]
+  fv-export/        Export with FFmpeg (project -> filter graph -> video) [Phase 8]
   fv-cutout/        AI cut-out                                      [Phase 9]
   fv-app/           The egui program (flash-video.exe)
     src/main.rs     Starts the window
@@ -40,6 +40,7 @@ crates/
 - Phase 5 (preview editing): zoom and pan the canvas, select / move / resize / turn objects, resize the canvas (edge handles and the Canvas menu), right-click align / fit / fill. Not yet checked by eye.
 - Phase 6 (properties, text, shapes): `fv-render` draws text, shapes, pictures with shadow and glow; Properties panel with optional blocks; Text / Shape / Picture buttons. Not yet checked by eye.
 - Phase 7 (keyframes, remove background, enhance): Keyframes block and K key, green-screen key with eyedropper, brightness / contrast / colour in the preview. Not yet checked by eye.
+- Phase 8 (export): Export window with MP4 / MKV, size, frame rate, quality, encoder, progress and cancel; the old FFmpeg export engine now lives in `fv-export`. Real exports are tested pixel by pixel. Not yet checked by eye.
 
 Tests that run the real FFmpeg need it on this PC. Point at a folder with `ffmpeg.exe` and `ffprobe.exe`:
 

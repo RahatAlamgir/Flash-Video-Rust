@@ -30,5 +30,10 @@ pub fn show(ui: &mut Ui, state: &mut AppState) {
         if ui.button("Picture").on_hover_text("Import pictures (then double-click one in the library to put it on the timeline)").clicked() {
             state.jobs.pick_files();
         }
+        ui.with_layout(eframe::egui::Layout::right_to_left(eframe::egui::Align::Center), |ui| {
+            if ui.button(eframe::egui::RichText::new("Export").strong()).on_hover_text("Save the video as a file").clicked() {
+                state.export_dialog.open(ui.ctx());
+            }
+        });
     });
 }

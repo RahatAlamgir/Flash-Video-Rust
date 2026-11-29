@@ -46,6 +46,7 @@ impl eframe::App for FlashVideoApp {
         egui::CentralPanel::default().show(ui, |ui| panels::preview::show(ui, state));
 
         dialogs::ffmpeg_setup::show(&ctx, state);
+        dialogs::export::show(&ctx, state);
         widgets::drag_ghost::show(&ctx, state);
         state.toasts.show(&ctx);
     }

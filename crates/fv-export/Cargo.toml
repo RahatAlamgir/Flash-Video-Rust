@@ -2,5 +2,13 @@
 name = "fv-export"
 version.workspace = true
 edition.workspace = true
+description = "Flash Video export: turns the project into an FFmpeg command and runs it"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+fv-core = { path = "../fv-core" }
+fv-media = { path = "../fv-media" }
+fv-render = { path = "../fv-render" }
+
+[dev-dependencies]
+serde_json = "1"

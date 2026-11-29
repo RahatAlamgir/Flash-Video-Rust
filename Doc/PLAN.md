@@ -220,13 +220,13 @@ Port from: `motionSection.ts`, `services/keyframes.ts`, `overlay/chromaKey.ts`, 
 
 ### Phase 8: Export
 Port from: `src-tauri/src/commands/export/*`, `src/services/exporter.ts`, `exportLook.ts`, `components/exportDialog.ts`.
-- [ ] Move the export folder into `fv-export`; replace JSON-from-TS with a builder from `fv_core::Project`.
+- [x] Move the export folder into `fv-export`; replace JSON-from-TS with a builder from `fv_core::Project`.
       Text / shape / effect pictures come from `fv-render` (same code as the preview).
-- [ ] Keyframes and animations: the export expressions are built from the same `fv-core::motion` constants.
-- [ ] Encoder detection at start (CPU, NVENC, QSV, AMF).
-- [ ] Export dialog: MP4/MKV, size (source / 1080 / 720 / 480, named by short side), fps (24–120, same as first video),
+- [x] Keyframes and animations: the export expressions are built from the same `fv-core::motion` constants.
+- [x] Encoder detection at start (CPU, NVENC, QSV, AMF).
+- [x] Export dialog: MP4/MKV, size (source / 1080 / 720 / 480, named by short side), fps (24–120, same as first video),
       quality, encoder, progress bar, cancel, "Show in folder".
-- [ ] Bring the old tests over (`graph.rs` unit tests, `end_to_end` ignored tests with the same env vars).
+- [x] Bring the old tests over (`graph.rs` unit tests, `end_to_end` ignored tests with the same env vars).
 - **Done when:** old tests pass, and a real export of a project with every feature looks like the preview
   (compare frames by eye at 3 moments).
 

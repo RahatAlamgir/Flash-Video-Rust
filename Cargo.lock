@@ -959,6 +959,7 @@ dependencies = [
  "cpal",
  "eframe",
  "fv-core",
+ "fv-export",
  "fv-media",
  "fv-render",
  "image",
@@ -980,6 +981,13 @@ version = "0.1.0"
 [[package]]
 name = "fv-export"
 version = "0.1.0"
+dependencies = [
+ "fv-core",
+ "fv-media",
+ "fv-render",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "fv-media"

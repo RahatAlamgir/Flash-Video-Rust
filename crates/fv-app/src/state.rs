@@ -1,5 +1,6 @@
 //! Everything the screen shows and edits, in one place.
 
+use crate::dialogs::export::ExportDialog;
 use crate::dialogs::ffmpeg_setup::FfmpegDialog;
 use crate::jobs::Jobs;
 use crate::media_store::MediaStore;
@@ -27,6 +28,7 @@ pub struct AppState {
     pub preview: PreviewView,
     pub overlays: OverlayCache,
     pub properties: PropertiesView,
+    pub export_dialog: ExportDialog,
 }
 
 impl AppState {
@@ -44,6 +46,7 @@ impl AppState {
             preview: PreviewView::default(),
             overlays: OverlayCache::default(),
             properties: PropertiesView::default(),
+            export_dialog: ExportDialog::default(),
         };
         if find_ffmpeg().is_none() || find_ffprobe().is_none() {
             state.ask_for_ffmpeg();

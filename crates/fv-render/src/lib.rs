@@ -38,6 +38,13 @@ impl Bitmap {
         Self { width: pixmap.width(), height: pixmap.height(), rgba: pixmap.take(), object_width, object_height, pad }
     }
 
+    /// The picture as a PNG file (for FFmpeg to read).
+    pub fn to_png(&self) -> Result<Vec<u8>, String> {
+        let size = tiny_skia::IntSize::from_wh(self.width, self.height).ok_or("The picture has no size.")?;
+        let pixmap = Pixmap::from_vec(self.rgba.clone(), size).ok_or("The picture data is the wrong size.")?;
+        pixmap.encode_png().map_err(|e| format!("The picture could not be saved: {e}"))
+    }
+
     /// The alpha (0-255) of one pixel.
     pub fn alpha_at(&self, x: u32, y: u32) -> u8 {
         self.rgba[((y * self.width + x) * 4 + 3) as usize]

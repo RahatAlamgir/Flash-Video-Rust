@@ -5,6 +5,16 @@ Every change to the project or the plan is recorded here with date and time.
 
 ---
 
+## 2026-11-29 10:22 | Phase 8 done (export) - not yet seen by eye
+
+Built:
+- `fv-export` (was empty): the old app's export engine was already Rust, so it was moved over with its 50 tests (filter graph, overlays, animations, keyframes, picture look, encoders, runner). Tauri is gone: FFmpeg is found with `fv-media`, the runner is a plain `ExportJob` (events over a channel, cancel kills FFmpeg and deletes the half-made file), text pictures travel as PNG bytes instead of base64.
+- New `from_project.rs` replaces the old TypeScript `exporter.ts` / `exportLook.ts`: Project + choices -> request. Output size (canvas / 1080 / 720 / 480 named by the short side), frame rate (same as the first video or 24-120), quality (CRF 18 / 23 / 28), MP4 or MKV, encoder. Keyframes become output pixels; text, shapes and pictures with effects or background removal are drawn by `fv-render` (the very same code as the preview) and saved as PNG; a shadow that changes over time is left to the export to draw frame by frame, as before. `Bitmap::to_png` added.
+- Export window in the app (top bar, right side): format, size, frame rate, quality, encoder (graphics cards are tried in the background the first time: NVIDIA, Intel, AMD), save dialog, progress bar with Cancel, "Show in folder", errors shown in the window.
+- Tests: 57 in `fv-export` (50 old + 7 new for the converter) and 8 real exports with FFmpeg (the finished video is opened and single pixels are checked at chosen moments): length, sound kept, shape colour in the middle, keyframed shape on the left at the start and on the right at the end, crop and opacity, red text found, detached sound and 852x480 MKV, background job progress and finish, cancel. 2 dialog tests in the app. Whole workspace passes, clippy clean, app starts.
+- The old ignored `end_to_end` tests that needed environment variables and a real video were replaced by these tests, which make their own test videos.
+- Not verified: the Export window by eye, the real save dialog, a graphics-card encoder (detection runs but no NVIDIA / Intel / AMD export was tried), long or 4K exports, and the by-eye comparison of preview and export on a project that uses every feature (only single pixels were compared). The AI cut-out is not exported yet (Phase 9).
+
 ## 2026-11-29 10:14 | Phase 7 done (keyframes, remove background, enhance) - not yet seen by eye
 
 Built:
