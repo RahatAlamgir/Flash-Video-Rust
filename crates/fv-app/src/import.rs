@@ -122,3 +122,9 @@ pub fn handle_event(state: &mut AppState, ctx: &Context, event: Event) {
 fn file_name(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
+
+/// A file that is already in the project (a restored session): make its thumbnail, film strip and waveform again.
+pub fn requeue_pictures(state: &AppState, asset: &MediaAsset) {
+    let probe = Probe { kind: asset.kind, duration: asset.duration, width: asset.width, height: asset.height, fps: asset.fps, has_audio: asset.has_audio, size: asset.size };
+    request_pictures(state, asset.id, &asset.path, &probe);
+}

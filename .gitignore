@@ -2,3 +2,4 @@
 /data
 /ffmpeg
 *.log
+installer/*.exe

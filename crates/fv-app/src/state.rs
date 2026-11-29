@@ -6,6 +6,7 @@ use crate::dialogs::ffmpeg_setup::FfmpegDialog;
 use crate::jobs::Jobs;
 use crate::media_store::MediaStore;
 use crate::panels::media::MediaView;
+use crate::recovery::Recovery;
 use crate::panels::preview::{OverlayCache, PreviewView};
 use crate::panels::properties::PropertiesView;
 use crate::panels::timeline::TimelineView;
@@ -31,6 +32,7 @@ pub struct AppState {
     pub properties: PropertiesView,
     pub export_dialog: ExportDialog,
     pub cutouts: CutoutManager,
+    pub recovery: Recovery,
 }
 
 impl AppState {
@@ -50,6 +52,7 @@ impl AppState {
             properties: PropertiesView::default(),
             export_dialog: ExportDialog::default(),
             cutouts: CutoutManager::default(),
+            recovery: Recovery::off(),
         };
         if find_ffmpeg().is_none() || find_ffprobe().is_none() {
             state.ask_for_ffmpeg();

@@ -249,3 +249,37 @@ fn dropping_a_media_card_on_a_track_adds_it_there() {
     assert!((added.start - 8.0).abs() < 0.3, "start {}", added.start);
     assert_eq!(rig.state.editor.selected_clip, Some(added.id));
 }
+
+/// 30 clips cut from a one-hour video, at the most and the least zoomed: a frame must stay quick (the numbers are
+/// printed; run with `--release -- --nocapture` for the real ones).
+#[test]
+fn thirty_clips_of_a_one_hour_video_draw_quickly_at_every_zoom() {
+    let mut rig = Rig::new();
+    let asset = rig.state.editor.project.assets[0].id;
+    rig.state.editor.project.assets[0].duration = 3600.0;
+    rig.state.editor.project.clips.clear();
+    rig.state.editor.project.track_count = 4;
+    for n in 0..30u32 {
+        let c = add_clip_from_asset(&mut rig.state.editor.project, asset, Some(Placement { track: n % 4, start: f64::from(n / 4) * 130.0 + f64::from(n % 4) * 3.0, snap: 0.0 }), 0.0).unwrap();
+        let clip = rig.state.editor.project.clip_mut(c).unwrap();
+        clip.in_point = f64::from(n) * 100.0;
+        clip.out_point = clip.in_point + 120.0;
+    }
+    // the film strip and waveform every imported video has (110 frames of 72 px, 3600 s of sound)
+    rig.state.media.set_filmstrip(asset, fv_media::visuals::Filmstrip { image: fv_media::thumbnail::Rgba { width: 110 * 72, height: 72, data: vec![90; 110 * 72 * 72 * 4] }, count: 110, step: 3600.0 / 110.0 });
+    rig.state.media.set_waveform(asset, fv_media::visuals::Waveform { peaks: vec![120; 3600 * 50], per_second: 50 });
+    let mut worst = 0.0f64;
+    for zoom in [MIN_ZOOM, 30.0, MAX_ZOOM] {
+        rig.state.timeline.zoom = zoom;
+        rig.frame(vec![]);
+        let began = std::time::Instant::now();
+        for i in 0..20 {
+            rig.state.timeline.scroll_x = 40.0 * i as f32;
+            rig.frame(vec![]);
+        }
+        let per_frame = began.elapsed().as_secs_f64() * 1000.0 / 20.0;
+        println!("zoom {zoom}: {per_frame:.2} ms a frame");
+        worst = worst.max(per_frame);
+    }
+    assert!(worst < 120.0, "a frame took {worst:.1} ms");
+}

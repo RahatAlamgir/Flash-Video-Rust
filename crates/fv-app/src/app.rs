@@ -11,7 +11,10 @@ pub struct FlashVideoApp {
 impl FlashVideoApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         theme::install(&cc.egui_ctx);
-        Self { state: AppState::new(&cc.egui_ctx) }
+        let mut state = AppState::new(&cc.egui_ctx);
+        // crash recovery: a project left behind by a crash is offered in a window
+        state.recovery = crate::recovery::Recovery::new(fv_media::data_folder::data_folder("recovery"));
+        Self { state }
     }
 }
 
@@ -48,7 +51,17 @@ impl eframe::App for FlashVideoApp {
 
         dialogs::ffmpeg_setup::show(&ctx, state);
         dialogs::export::show(&ctx, state);
+        dialogs::recovery::show(&ctx, state);
+        let waiting = state.recovery.update(&state.editor.project, AppState::now(&ctx), state.editor.history.in_progress());
+        if waiting {
+            ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        }
         widgets::drag_ghost::show(&ctx, state);
         state.toasts.show(&ctx);
+    }
+
+    /// Closing normally: there is nothing to recover.
+    fn on_exit(&mut self) {
+        self.state.recovery.clean_exit();
     }
 }

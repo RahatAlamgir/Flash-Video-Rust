@@ -965,6 +965,7 @@ dependencies = [
  "fv-render",
  "image",
  "rfd",
+ "serde_json",
 ]
 
 [[package]]

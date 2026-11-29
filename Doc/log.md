@@ -5,6 +5,16 @@ Every change to the project or the plan is recorded here with date and time.
 
 ---
 
+## 2026-11-29 11:52 | Phase 10 done (recovery, installer, polish)
+
+- Crash recovery (`recovery.rs`, `dialogs/recovery.rs`): the project is saved to `data/recovery/project.json` three quiet seconds after a change (not during a drag), written to a temporary name and renamed. A clean exit deletes it; after a crash the next start asks "Restore your last session?" (Restore / Start fresh) and does not overwrite the old file before the answer. Restoring brings back the library and timeline, remakes thumbnails / film strips / waveforms and reports files that are missing. No Save / Open menu. 9 tests, including the whole story (work, crash, restart, restore).
+- Release profile (lto, one codegen unit, strip, panic abort) and `windows_subsystem = "windows"` were already set; the release program is 13.6 MB.
+- Performance: building a frame of the timeline with 30 clips cut from a one-hour video (film strip and waveform present) at zoom 5, 30 and 240 takes about 0.03-0.05 ms in release (this measures building the drawing, not the graphics card). Test: `thirty_clips_of_a_one_hour_video_draw_quickly_at_every_zoom`.
+- Installer (`installer/flash-video.nsi`, `installer/build.ps1`, NSIS taken from the cache Tauri left on this PC): per-user, Start Menu shortcut, runs `--install-ffmpeg`, registers the real size, uninstall removes `ffmpeg` and `data` too. Installer is 4.8 MB.
+- Tried on this PC: a silent install to `%LOCALAPPDATA%\Flash Video` (with `FV_FFMPEG_DIR` set, so FFmpeg was not downloaded again), started from the Start Menu shortcut: the window opened, responded, used about 120 MB, created `data\recovery` and closed normally. Then a silent uninstall (with a fake `ffmpeg` folder and a `data` file added): the install folder, the Start Menu folder and both registry keys were gone.
+- README rewritten (features, run, installer, structure, tests, differences). Parity checklist ticked below where a test or a real run showed it.
+- Not done / not verified: how any of the windows look and feel by eye (the whole app was driven by tests, never watched), the FFmpeg download step of the installer (skipped on purpose here), graphics-card encoders, real footage of people, a 1-hour video actually played or edited (only drawn from fake strips), the Windows "Apps" list entry by eye.
+
 ## 2026-11-29 11:36 | Phase 9 tested with the real AI models
 
 - Downloaded (with permission) ONNX Runtime + DirectML (about 40 MB) and the product model (4.6 MB) into `data/ai`; the person model (15 MB) too. The checksums matched.

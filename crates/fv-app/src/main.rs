@@ -13,6 +13,7 @@ mod jobs;
 mod media_store;
 mod panels;
 mod playback;
+mod recovery;
 mod state;
 mod theme;
 mod widgets;

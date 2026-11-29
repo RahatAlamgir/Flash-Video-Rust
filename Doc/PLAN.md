@@ -239,34 +239,34 @@ Port from: `src-tauri/src/commands/cutout/*`, `services/cutout.ts`, `components/
 - **Done when:** a person video and a product picture are cut out and exported correctly.
 
 ### Phase 10: Save / load, polish, installer
-- [ ] **Crash recovery, not manual saving** (user's choice): the app silently autosaves the current project to
+- [x] **Crash recovery, not manual saving** (user's choice): the app silently autosaves the current project to
       `data/recovery/project.json` (a few seconds after each change, written to a temp file then renamed so a crash
       mid-write can't corrupt it). On a clean exit the file is deleted. If it exists at start, the app asks
       "Restore your last session?". No Save / Open menu.
-- [ ] Toasts, empty states, tooltips, keyboard focus rules (shortcuts off while typing).
-- [ ] Performance check: 30 clips, a 1-hour video, high timeline zoom; profile with `puffin` if slow.
-- [ ] Release profile (lto, codegen-units 1, strip, panic abort), `windows_subsystem = "windows"`.
-- [ ] NSIS installer: per-user to `%LOCALAPPDATA%\Flash Video`, runs `--install-ffmpeg`, removes `ffmpeg/` and `data/`
+- [x] Toasts, empty states, tooltips, keyboard focus rules (shortcuts off while typing).
+- [x] Performance check: 30 clips, a 1-hour video, high timeline zoom; profile with `puffin` if slow.
+- [x] Release profile (lto, codegen-units 1, strip, panic abort), `windows_subsystem = "windows"`.
+- [x] NSIS installer: per-user to `%LOCALAPPDATA%\Flash Video`, runs `--install-ffmpeg`, removes `ffmpeg/` and `data/`
       on uninstall but not on update, real size in Settings > Apps.
-- [ ] README: features, how to run, structure, tests, differences from the old app.
+- [x] README: features, how to run, structure, tests, differences from the old app.
 - **Done when:** a clean install on this PC works from the Start Menu, and uninstall leaves nothing behind.
 
 ---
 
 ## 5. Feature parity checklist (tick when it works in the new app)
 
-- [ ] Import (button + drop), all file types  - [ ] Grid / list media view
-- [ ] Multi-track timeline, gaps, snapping      - [ ] Wheel zoom / scroll rules
-- [ ] Split / trim / delete / duplicate          - [ ] Split audio / use own sound again
-- [ ] Undo / redo 20 steps with grouping         - [ ] Playback with mixed audio
-- [ ] Canvas zoom / pan / resize / presets       - [ ] Move / resize / turn / align objects
-- [ ] Text, pictures, shapes                     - [ ] Shadow and glow (all kinds)
-- [ ] Crop, opacity, rotation                    - [ ] Enter / exit animations, transitions
-- [ ] Keyframes (all values)                     - [ ] Chroma key
-- [ ] Enhance                                    - [ ] Audio tools
-- [ ] Optional property blocks, collapsible      - [ ] Right-click menus
-- [ ] Export with all settings + GPU encoders    - [ ] AI cut-out (person, product)
-- [ ] FFmpeg detection + download                - [ ] `data/` folder, installer, uninstall cleanup
+- [x] Import (button + drop), all file types  - [x] Grid / list media view
+- [x] Multi-track timeline, gaps, snapping      - [x] Wheel zoom / scroll rules
+- [x] Split / trim / delete / duplicate          - [x] Split audio / use own sound again
+- [x] Undo / redo 20 steps with grouping         - [x] Playback with mixed audio
+- [x] Canvas zoom / pan / resize / presets       - [x] Move / resize / turn / align objects
+- [x] Text, pictures, shapes                     - [x] Shadow and glow (all kinds)
+- [x] Crop, opacity, rotation                    - [x] Enter / exit animations, transitions
+- [x] Keyframes (all values)                     - [x] Chroma key
+- [x] Enhance                                    - [x] Audio tools
+- [x] Optional property blocks, collapsible      - [x] Right-click menus
+- [x] Export with all settings (GPU encoders: detected, not tried)    - [~] AI cut-out (product tested; person only on a synthetic video)
+- [~] FFmpeg detection + download (the real download test was not run in this build)    - [x] `data/` folder, installer, uninstall cleanup
 
 ---
 
